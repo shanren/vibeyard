@@ -5,7 +5,7 @@ import { ipcMain } from 'electron';
 import { registerIpcHandlers, resetHookWatcher } from './ipc-handlers';
 import { computeBlackScreenMs, markValue, recordStartupMark, writeStartupReport } from './startup-log';
 import { killAllPtys } from './pty-manager';
-import { flushState, loadState } from './store';
+import { flushState, getLastState, loadState } from './store';
 import { createAppMenu } from './menu';
 import { restartAndResync } from './hook-status';
 import { initProviders, getAllProviders } from './providers/registry';
@@ -14,6 +14,7 @@ import { stopAllFileWatchers } from './file-watcher';
 import { checkPythonAvailable } from './prerequisites';
 import { isMac, isWin } from './platform';
 import { isCloseConfirmed, setCloseConfirmed } from './close-state';
+import { destroyTray, ensureTray } from './tray';
 import { isAbsolutePath, normalizeShellPath } from '../shared/platform';
 import { readGpuPrefs, shouldUseSoftwareCompositing, writeGpuPrefs } from './gpu-prefs';
 
@@ -117,6 +118,52 @@ function requestConfirmClose(): void {
   }
 }
 
+/**
+ * Bring the window back from the tray (or build it, if it was really closed).
+ */
+function showMainWindow(): void {
+  const win = mainWindow ?? BrowserWindow.getAllWindows()[0];
+  if (!win || win.isDestroyed()) {
+    createWindow();
+    return;
+  }
+  if (win.isMinimized()) win.restore();
+  win.show();
+  win.focus();
+}
+
+/**
+ * Quit from the tray icon. The "sessions are still active" confirmation is an
+ * in-page dialog (see confirmAppClose), so the window has to be visible again
+ * before the quit request reaches the renderer.
+ */
+function quitFromTray(): void {
+  showMainWindow();
+  app.quit();
+}
+
+/**
+ * Closing the window keeps the app and every PTY alive in the tray. Explicit quits
+ * (tray menu, Cmd+Q, File ▸ Quit) are unaffected: they set the confirmed flag
+ * before the window ever sees a close event.
+ */
+function hideToTray(): void {
+  const win = mainWindow ?? BrowserWindow.getAllWindows()[0];
+  if (!win || win.isDestroyed()) return;
+  if (!ensureTray({ onOpen: showMainWindow, onQuit: quitFromTray })) {
+    // No status area to hide into — keep the window reachable in the taskbar.
+    win.minimize();
+    return;
+  }
+  win.hide();
+}
+
+/** Preferences ▸ General: "Keep running in the tray". Absent ⇒ enabled. */
+function closeToTrayEnabled(): boolean {
+  const prefs = getLastState()?.preferences ?? loadState().preferences;
+  return prefs?.closeToTray !== false;
+}
+
 function createWindow(): void {
   mainWindow = new BrowserWindow({
     width: 1400,
@@ -185,7 +232,8 @@ function createWindow(): void {
   mainWindow.on('close', (event) => {
     if (!isCloseConfirmed()) {
       event.preventDefault();
-      requestConfirmClose();
+      if (closeToTrayEnabled()) hideToTray();
+      else requestConfirmClose();
       return;
     }
     flushState();
@@ -212,12 +260,9 @@ if (!gotSingleInstanceLock) {
       requestOpenPath(target);
       return;
     }
-    const win = mainWindow ?? BrowserWindow.getAllWindows()[0];
-    if (win && !win.isDestroyed()) {
-      if (win.isMinimized()) win.restore();
-      win.show();
-      win.focus();
-    }
+    // Also covers "the window is hidden in the tray", which is now the normal
+    // resting state: a second launch is one of the ways back to it.
+    showMainWindow();
   });
 
   // macOS hands paths to an already-running app through `open-file`, not argv.
@@ -376,14 +421,15 @@ app.whenReady().then(async () => {
   if (TIMING) setTimeout(() => app.exit(0), 12000);
 
   app.on('activate', () => {
-    if (BrowserWindow.getAllWindows().length === 0) {
+    const win = mainWindow ?? BrowserWindow.getAllWindows()[0];
+    if (!win || win.isDestroyed()) {
       createWindow();
-    } else {
-      const win = BrowserWindow.getAllWindows()[0];
-      if (win && !win.isDestroyed()) {
-        restartAndResync(win);
-      }
+      return;
     }
+    // A hidden-to-tray window is still a live window, so `activate` has to show it
+    // rather than assume the app is simply running.
+    showMainWindow();
+    restartAndResync(win);
   });
 
   powerMonitor.on('resume', () => {
@@ -405,6 +451,7 @@ app.on('before-quit', (event) => {
   if (win && !win.isDestroyed()) {
     win.webContents.send('app:quitting');
   }
+  destroyTray();
   killAllPtys();
   stopGitWatcher();
   stopAllFileWatchers();

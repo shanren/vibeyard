@@ -12,7 +12,7 @@ vi.mock('os', () => ({
 }));
 
 import * as fs from 'fs';
-import { loadState, saveState, flushState, saveStateSync } from './store';
+import { loadState, saveState, flushState, saveStateSync, getLastState } from './store';
 import type { PersistedState } from './store';
 
 const mockExistsSync = vi.mocked(fs.existsSync);
@@ -24,7 +24,7 @@ const DEFAULT_STATE: PersistedState = {
   version: 1,
   projects: [],
   activeProjectId: null,
-  preferences: { soundOnSessionWaiting: true, notificationsDesktop: true, debugMode: false, insightsEnabled: true, autoTitleEnabled: true, confirmCloseWorkingSession: true, locale: 'en' },
+  preferences: { soundOnSessionWaiting: true, notificationsDesktop: true, debugMode: false, insightsEnabled: true, autoTitleEnabled: true, confirmCloseWorkingSession: true, closeToTray: true, locale: 'en' },
 };
 
 beforeEach(() => {
@@ -116,6 +116,17 @@ describe('flushState', () => {
     saveState(DEFAULT_STATE);
     flushState();
     expect(mockWriteFileSync).toHaveBeenCalledOnce();
+  });
+
+  // The close-to-tray preference is read here during shutdown, where the debounced
+  // disk write has not landed yet.
+  it('exposes the state the renderer last pushed, before it is written', () => {
+    const pending: PersistedState = {
+      ...DEFAULT_STATE,
+      preferences: { ...DEFAULT_STATE.preferences, closeToTray: false },
+    };
+    saveState(pending);
+    expect(getLastState()?.preferences.closeToTray).toBe(false);
   });
 });
 

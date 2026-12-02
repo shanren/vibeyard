@@ -78,6 +78,7 @@ const defaultPreferences: Preferences = {
   insightsEnabled: true,
   autoTitleEnabled: true,
   confirmCloseWorkingSession: true,
+  closeToTray: true,
   copyOnSelect: false,
   zoomFactor: 1.0,
   sidebarViews: { gitPanel: true, sessions: true, fileTree: true, activeSessions: true },

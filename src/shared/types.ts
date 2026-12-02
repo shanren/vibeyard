@@ -224,6 +224,12 @@ export interface Preferences {
   insightsEnabled: boolean;
   autoTitleEnabled: boolean;
   confirmCloseWorkingSession: boolean;
+  /**
+   * Keep the app alive in the tray when the window is closed (X). Absent ⇒ true:
+   * the sessions keep running and quitting becomes explicit (tray menu, Cmd+Q,
+   * File ▸ Quit). Set to false to get the old "X asks, then quits" behaviour.
+   */
+  closeToTray?: boolean;
   zoomFactor?: number;
   /** Terminal font size in px. Absent ⇒ 13 (TERMINAL_FONT_SIZE_DEFAULT). */
   terminalFontSize?: number;

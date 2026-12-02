@@ -43,7 +43,7 @@ function defaultState(): PersistedState {
     version: 1,
     projects: [],
     activeProjectId: null,
-    preferences: { soundOnSessionWaiting: true, notificationsDesktop: true, debugMode: false, insightsEnabled: true, autoTitleEnabled: true, confirmCloseWorkingSession: true, locale: 'en' },
+    preferences: { soundOnSessionWaiting: true, notificationsDesktop: true, debugMode: false, insightsEnabled: true, autoTitleEnabled: true, confirmCloseWorkingSession: true, closeToTray: true, locale: 'en' },
   };
 }
 
@@ -78,6 +78,14 @@ export function saveState(state: PersistedState): void {
 }
 
 let lastState: PersistedState | null = null;
+
+/**
+ * The state the renderer last pushed (read by main-process shutdown logic such as
+ * the close-to-tray preference, which must not lag behind a debounced disk write).
+ */
+export function getLastState(): PersistedState | null {
+  return lastState;
+}
 
 export function flushState(): void {
   if (lastState) {

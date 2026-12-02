@@ -17,7 +17,8 @@
     "showInsightAlerts": "Show insight alerts",
     "autoNameSessions": "Auto-name sessions from conversation title",
     "confirmClosingActiveSession": "Confirm closing an active session",
-    "copyOnSelect": "Copy on select"
+    "copyOnSelect": "Copy on select",
+    "closeToTray": "Keep running in the tray after closing the window"
   },
   "appearance": {
     "theme": "Theme",
