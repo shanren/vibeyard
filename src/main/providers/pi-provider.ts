@@ -25,6 +25,8 @@ import { getFullPath } from '../pty-manager';
 import { resolveBinary, validateBinaryExists } from './resolve-binary';
 import { MAX_INDEX_CHARS_PER_SESSION, TRANSCRIPT_TEXT_SEPARATOR } from './transcript-utils';
 import { ensurePiLineScrollBindings } from './pi-keybindings';
+import { installPiStatusExtension, piStatusExtensionInstalled } from './pi-status-extension';
+import { STATUS_DIR } from '../status-dir';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
@@ -42,7 +44,8 @@ export class PiProvider implements CliProvider {
       sessionResume: true,
       preassignedSessionId: true,
       contextWindow: false,
-      hookStatus: false,
+      // Satisfied by the generated status extension (see installHooks).
+      hookStatus: true,
       configReading: false,
       shiftEnterNewline: false,
       // The prompt is a positional argument, so it can be passed at spawn.
@@ -62,9 +65,13 @@ export class PiProvider implements CliProvider {
     return validateBinaryExists('pi');
   }
 
-  buildEnv(_sessionId: string, baseEnv: Record<string, string>): Record<string, string> {
+  buildEnv(sessionId: string, baseEnv: Record<string, string>): Record<string, string> {
     const env = { ...baseEnv };
     env.PATH = getFullPath();
+    // The status extension reads these to know which session it is reporting for
+    // and where the watcher looks for `<sessionId>.status` files.
+    env.RCODE_SESSION_ID = sessionId;
+    env.RCODE_STATUS_DIR = STATUS_DIR;
     return env;
   }
 
@@ -102,6 +109,9 @@ export class PiProvider implements CliProvider {
     // replacing the user's own bindings) so scrolling can be smooth rather than
     // page-at-a-time.
     ensurePiLineScrollBindings();
+    // pi has no shell hooks; a marker-scoped extension writes the same status
+    // files the other providers' hooks write.
+    installPiStatusExtension();
   }
   installStatusScripts(): void {}
   cleanup(): void {}
@@ -246,7 +256,12 @@ export class PiProvider implements CliProvider {
   }
 
   validateSettings(): SettingsValidationResult {
-    return { statusLine: 'missing', hooks: 'missing', hookDetails: {} };
+    const installed = piStatusExtensionInstalled();
+    return {
+      statusLine: 'missing',
+      hooks: installed ? 'complete' : 'missing',
+      hookDetails: { statusExtension: installed },
+    };
   }
 
   reinstallSettings(): void {}

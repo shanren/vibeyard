@@ -3,8 +3,10 @@ import * as path from 'path';
 import * as os from 'os';
 import { BrowserWindow } from 'electron';
 import { isWin } from './platform';
+import { STATUS_DIR } from './status-dir';
 
-export const STATUS_DIR = path.join(os.tmpdir(), 'rcode');
+// Re-exported so every existing importer keeps its import site unchanged.
+export { STATUS_DIR };
 export const SCRIPT_DIR = path.join(os.homedir(), '.rcode', 'run');
 const STATUSLINE_SCRIPT = path.join(SCRIPT_DIR, isWin ? 'statusline.cmd' : 'statusline.sh');
 

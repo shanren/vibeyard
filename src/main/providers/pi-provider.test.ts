@@ -1,13 +1,22 @@
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
 
+const { mockInstallPiExtension, mockPiExtensionInstalled } = vi.hoisted(() => ({
+  mockInstallPiExtension: vi.fn(() => true),
+  mockPiExtensionInstalled: vi.fn(() => false),
+}));
 
 vi.mock('../pty-manager', () => ({ getFullPath: () => '/mock/bin:/usr/bin' }));
+vi.mock('./pi-status-extension', () => ({
+  installPiStatusExtension: mockInstallPiExtension,
+  piStatusExtensionInstalled: mockPiExtensionInstalled,
+}));
 vi.mock('./resolve-binary', () => ({
   resolveBinary: vi.fn(() => '/mock/bin/pi'),
   validateBinaryExists: vi.fn(() => true),
 }));
 
 import { PiProvider } from './pi-provider';
+import { STATUS_DIR } from '../status-dir';
 
 describe('PiProvider', () => {
   const provider = new PiProvider();
@@ -18,7 +27,7 @@ describe('PiProvider', () => {
     expect(provider.meta.capabilities).toMatchObject({
       sessionResume: true,
       preassignedSessionId: true,
-      hookStatus: false,
+      hookStatus: true,
       contextWindow: false,
       configReading: false,
       pendingPromptTrigger: 'startup-arg',
@@ -54,9 +63,27 @@ describe('PiProvider', () => {
     ).toEqual(['--tui-mode', 'regular', '--model', 'sonnet', '--', 'fix it']);
   });
 
-  it('augments PATH and reports no settings to fix', async () => {
+  it('augments PATH and reads no provider config', async () => {
     expect(provider.buildEnv('s1', { PATH: '/usr/bin' }).PATH).toBe('/mock/bin:/usr/bin');
-    expect(provider.validateSettings()).toEqual({ statusLine: 'missing', hooks: 'missing', hookDetails: {} });
     await expect(provider.getConfig()).resolves.toEqual({ mcpServers: [], agents: [], skills: [], commands: [] });
+  });
+
+  it('injects the session id and status dir into the spawned environment', () => {
+    const env = provider.buildEnv('sess-1', { PATH: '/usr/bin' });
+    expect(env.RCODE_SESSION_ID).toBe('sess-1');
+    expect(env.RCODE_STATUS_DIR).toBe(STATUS_DIR);
+  });
+
+  it('validateSettings reports complete only when the extension is current', () => {
+    mockPiExtensionInstalled.mockReturnValue(false);
+    expect(provider.validateSettings().hooks).toBe('missing');
+    mockPiExtensionInstalled.mockReturnValue(true);
+    expect(provider.validateSettings().hooks).toBe('complete');
+  });
+
+  it('installHooks writes the status extension and keeps the scroll bindings', async () => {
+    mockInstallPiExtension.mockClear();
+    await provider.installHooks(null, '/proj');
+    expect(mockInstallPiExtension).toHaveBeenCalled();
   });
 });

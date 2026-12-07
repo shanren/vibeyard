@@ -1,6 +1,15 @@
 import { describe, it, expect, vi } from 'vitest';
 
+const { mockInstallOpencodePlugin, mockOpencodePluginInstalled } = vi.hoisted(() => ({
+  mockInstallOpencodePlugin: vi.fn(() => true),
+  mockOpencodePluginInstalled: vi.fn(() => false),
+}));
+
 vi.mock('../pty-manager', () => ({ getFullPath: () => '/mock/bin:/usr/bin' }));
+vi.mock('./opencode-status-plugin', () => ({
+  installOpencodeStatusPlugin: mockInstallOpencodePlugin,
+  opencodeStatusPluginInstalled: mockOpencodePluginInstalled,
+}));
 vi.mock('./resolve-binary', () => ({
   resolveBinary: vi.fn(() => '/mock/bin/opencode'),
   validateBinaryExists: vi.fn(() => true),
@@ -15,6 +24,7 @@ vi.mock('./opencode-store', () => ({
 
 import { OpencodeProvider } from './opencode-provider';
 import { listSessions, readSessionText, sessionExists } from './opencode-store';
+import { STATUS_DIR } from '../status-dir';
 
 describe('OpencodeProvider', () => {
   const provider = new OpencodeProvider();
@@ -25,7 +35,7 @@ describe('OpencodeProvider', () => {
     expect(provider.meta.capabilities).toMatchObject({
       sessionResume: true,
       preassignedSessionId: true,
-      hookStatus: false,
+      hookStatus: true,
       contextWindow: false,
       configReading: false,
       pendingPromptTrigger: 'startup-arg',
@@ -47,9 +57,8 @@ describe('OpencodeProvider', () => {
     ).toEqual(['--auto', '--prompt', 'explain this']);
   });
 
-  it('augments PATH and reports no settings to fix', async () => {
+  it('augments PATH and reads no provider config', async () => {
     expect(provider.buildEnv('s1', { PATH: '/usr/bin' }).PATH).toBe('/mock/bin:/usr/bin');
-    expect(provider.validateSettings()).toEqual({ statusLine: 'missing', hooks: 'missing', hookDetails: {} });
     await expect(provider.getConfig()).resolves.toEqual({ mcpServers: [], agents: [], skills: [], commands: [] });
   });
 });
@@ -81,5 +90,24 @@ describe('OpencodeProvider on-disk history', () => {
       cwd: 'E:/work/app',
     });
     expect(await new OpencodeProvider().indexTranscript('not-a-pseudo-path')).toEqual({ text: '', cwd: '' });
+  });
+
+  it('injects the session id and status dir into the spawned environment', () => {
+    const env = new OpencodeProvider().buildEnv('sess-1', { PATH: '/usr/bin' });
+    expect(env.RCODE_SESSION_ID).toBe('sess-1');
+    expect(env.RCODE_STATUS_DIR).toBe(STATUS_DIR);
+  });
+
+  it('validateSettings reports complete only when the plugin is current', () => {
+    mockOpencodePluginInstalled.mockReturnValue(false);
+    expect(new OpencodeProvider().validateSettings().hooks).toBe('missing');
+    mockOpencodePluginInstalled.mockReturnValue(true);
+    expect(new OpencodeProvider().validateSettings().hooks).toBe('complete');
+  });
+
+  it('installHooks writes the status plugin', async () => {
+    mockInstallOpencodePlugin.mockClear();
+    await new OpencodeProvider().installHooks(null, '/proj');
+    expect(mockInstallOpencodePlugin).toHaveBeenCalled();
   });
 });

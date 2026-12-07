@@ -22,6 +22,8 @@ import { getFullPath } from '../pty-manager';
 import { resolveBinary, validateBinaryExists } from './resolve-binary';
 import type { TranscriptDescriptor } from './provider';
 import { OPENCODE_PATH_PREFIX, listSessions, readSessionText, sessionExists } from './opencode-store';
+import { installOpencodeStatusPlugin, opencodeStatusPluginInstalled } from './opencode-status-plugin';
+import { STATUS_DIR } from '../status-dir';
 
 const EMPTY_CONFIG: ProviderConfig = { mcpServers: [], agents: [], skills: [], commands: [] };
 const binaryCache = { path: null as string | null };
@@ -43,7 +45,8 @@ export class OpencodeProvider implements CliProvider {
       altScreenScroll: 'line',
       lineScrollKeys: { up: '', down: '' },
       contextWindow: false,
-      hookStatus: false,
+      // Satisfied by the generated status plugin (see installHooks).
+      hookStatus: true,
       configReading: false,
       shiftEnterNewline: false,
       // The prompt travels through `--prompt`, available at spawn time.
@@ -60,9 +63,13 @@ export class OpencodeProvider implements CliProvider {
     return validateBinaryExists('opencode');
   }
 
-  buildEnv(_sessionId: string, baseEnv: Record<string, string>): Record<string, string> {
+  buildEnv(sessionId: string, baseEnv: Record<string, string>): Record<string, string> {
     const env = { ...baseEnv };
     env.PATH = getFullPath();
+    // The status plugin reads these to know which session it is reporting for and
+    // where the watcher looks for `<sessionId>.status` files.
+    env.RCODE_SESSION_ID = sessionId;
+    env.RCODE_STATUS_DIR = STATUS_DIR;
     return env;
   }
 
@@ -83,7 +90,11 @@ export class OpencodeProvider implements CliProvider {
     return args;
   }
 
-  async installHooks(): Promise<void> {}
+  async installHooks(): Promise<void> {
+    // opencode has no shell hooks; a marker-scoped plugin writes the same status
+    // files the other providers' hooks write.
+    installOpencodeStatusPlugin();
+  }
   installStatusScripts(): void {}
   cleanup(): void {}
 
@@ -125,7 +136,12 @@ export class OpencodeProvider implements CliProvider {
   }
 
   validateSettings(): SettingsValidationResult {
-    return { statusLine: 'missing', hooks: 'missing', hookDetails: {} };
+    const installed = opencodeStatusPluginInstalled();
+    return {
+      statusLine: 'missing',
+      hooks: installed ? 'complete' : 'missing',
+      hookDetails: { statusPlugin: installed },
+    };
   }
 
   reinstallSettings(): void {}
