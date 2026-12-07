@@ -1,6 +1,7 @@
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
+import { isManagedFileCurrent, writeManagedFileIfChanged } from './managed-file';
 
 /**
  * opencode status reporting.
@@ -169,28 +170,10 @@ export default {
 
 /** True only when our file exists and its content is the current source. */
 export function opencodeStatusPluginInstalled(): boolean {
-  const file = opencodeStatusPluginPath();
-  try {
-    if (!fs.existsSync(file)) return false;
-    return fs.readFileSync(file, 'utf8') === buildOpencodeStatusPluginSource();
-  } catch {
-    return false;
-  }
+  return isManagedFileCurrent(opencodeStatusPluginPath(), buildOpencodeStatusPluginSource());
 }
 
-/**
- * Write the plugin when it is missing or stale.
- * @returns true when a write happened.
- */
+/** Write the plugin when it is missing or stale. @returns true when a write happened. */
 export function installOpencodeStatusPlugin(): boolean {
-  const file = opencodeStatusPluginPath();
-  try {
-    if (opencodeStatusPluginInstalled()) return false;
-    fs.mkdirSync(path.dirname(file), { recursive: true });
-    fs.writeFileSync(file, buildOpencodeStatusPluginSource());
-    return true;
-  } catch {
-    // A read-only config directory must not take the app down at startup.
-    return false;
-  }
+  return writeManagedFileIfChanged(opencodeStatusPluginPath(), buildOpencodeStatusPluginSource());
 }

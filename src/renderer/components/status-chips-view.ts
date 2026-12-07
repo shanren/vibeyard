@@ -5,6 +5,7 @@ import { t } from '../i18n';
 import { showContextMenu } from './context-menu';
 import {
   buildChipMenuEntries,
+  EMPTY_LABEL_KEY,
   selectStatusBuckets,
   type StatusBucket,
   type StatusBuckets,
@@ -35,12 +36,6 @@ const LABEL_KEY: Record<StatusBucket, string> = {
   working: 'titleBar.statusWorking',
   pending: 'titleBar.statusPending',
   completed: 'titleBar.statusCompleted',
-};
-
-const EMPTY_LABEL_KEY: Record<StatusBucket, string> = {
-  working: 'titleBar.statusEmptyWorking',
-  pending: 'titleBar.statusEmptyPending',
-  completed: 'titleBar.statusEmptyCompleted',
 };
 
 /** Last status-change timestamp per session, so ordering needs no session-activity change. */

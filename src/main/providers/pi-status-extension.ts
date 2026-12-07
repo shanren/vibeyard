@@ -1,6 +1,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import { piAgentDir } from './pi-keybindings';
+import { isManagedFileCurrent, writeManagedFileIfChanged } from './managed-file';
 
 /**
  * pi status reporting.
@@ -133,28 +134,10 @@ export default function (pi: any): void {
 
 /** True only when our file exists and its content is the current source. */
 export function piStatusExtensionInstalled(): boolean {
-  const file = piStatusExtensionPath();
-  try {
-    if (!fs.existsSync(file)) return false;
-    return fs.readFileSync(file, 'utf8') === buildPiStatusExtensionSource();
-  } catch {
-    return false;
-  }
+  return isManagedFileCurrent(piStatusExtensionPath(), buildPiStatusExtensionSource());
 }
 
-/**
- * Write the extension when it is missing or stale.
- * @returns true when a write happened.
- */
+/** Write the extension when it is missing or stale. @returns true when a write happened. */
 export function installPiStatusExtension(): boolean {
-  const file = piStatusExtensionPath();
-  try {
-    if (piStatusExtensionInstalled()) return false;
-    fs.mkdirSync(path.dirname(file), { recursive: true });
-    fs.writeFileSync(file, buildPiStatusExtensionSource());
-    return true;
-  } catch {
-    // A read-only home directory must not take the app down at startup.
-    return false;
-  }
+  return writeManagedFileIfChanged(piStatusExtensionPath(), buildPiStatusExtensionSource());
 }

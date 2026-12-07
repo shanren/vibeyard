@@ -166,7 +166,7 @@ export function buildChipMenuEntries(
   return entries;
 }
 
-const EMPTY_LABEL_KEY: Record<StatusBucket, string> = {
+export const EMPTY_LABEL_KEY: Record<StatusBucket, string> = {
   working: 'titleBar.statusEmptyWorking',
   pending: 'titleBar.statusEmptyPending',
   completed: 'titleBar.statusEmptyCompleted',
