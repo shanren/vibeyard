@@ -66,13 +66,29 @@ describe('opencode status plugin', () => {
     expect(src).toContain('RCODE_STATUS_DIR');
   });
 
-  it('is an ES module with a named factory — opencode loads these files as ESM', () => {
+  it('is an ES module whose default export is the opencode plugin definition', () => {
     const src = buildOpencodeStatusPluginSource();
-    // A CommonJS `module.exports` in an ESM-parsed file throws when opencode
-    // imports it, which would silently disable the plugin.
+    // A CommonJS export in an ESM-parsed file throws at import time.
     expect(src).not.toMatch(/^\s*module\.exports/m);
+    // Verified against a real opencode run: a bare function (or no) default export
+    // makes opencode reject the plugin — the default must be the v2 definition
+    // object carrying an id plus a setup function.
     expect(src).toMatch(/export const \w+ = async/);
-    expect(src).toContain('export default');
+    expect(src).toContain('export default {');
+    expect(src).toContain("id: 'rcode-status'");
+    expect(src).toContain('setup,');
+  });
+
+  it('understands both opencode event vocabularies', () => {
+    const src = buildOpencodeStatusPluginSource();
+    // v1 names
+    expect(src).toContain("'session.idle'");
+    expect(src).toContain("'message.part.updated'");
+    // v2 names
+    expect(src).toContain("'session.execution.started'");
+    expect(src).toContain("'session.execution.succeeded'");
+    expect(src).toContain("'form.created'");
+    expect(src).toContain('ctx.event.subscribe');
   });
 
   it('installs once and is idempotent when the file is already current', () => {

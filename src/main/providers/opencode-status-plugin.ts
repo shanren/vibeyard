@@ -5,7 +5,7 @@ import * as path from 'path';
 /**
  * opencode status reporting.
  *
- * opencode has no shell hooks either, but it loads JS plugins from
+ * opencode has no shell hooks, but it loads JS plugins from
  * `<configDir>/plugins/` and exposes an event bus to them. RCode ships a small
  * plugin that subscribes to that bus and writes the same
  * `<STATUS_DIR>/<sessionId>.status` file every other provider's hooks write, so
@@ -22,7 +22,8 @@ export const OPENCODE_STATUS_PLUGIN_FILE = 'rcode-status.js';
  *
  * `OPENCODE_CONFIG_DIR` wins when set (that is the override opencode itself and
  * other host apps use); otherwise the XDG base directory, falling back to
- * `~/.config` on platforms that do not define one.
+ * `~/.config` on platforms that do not define one. Verified against opencode's
+ * docs: global plugins load from `~/.config/opencode/plugins/`.
  */
 export function opencodeConfigDir(): string {
   const explicit = process.env.OPENCODE_CONFIG_DIR;
@@ -38,26 +39,27 @@ export function opencodeStatusPluginPath(): string {
 /**
  * Source of the generated plugin.
  *
- * Event mapping mirrors the hook events the other providers emit, so the status
- * machine sees the same vocabulary:
- *   session.idle            → Stop:completed
- *   permission/question ask → PermissionRequest:input
- *   permission/question end → PreToolUse:working
- *   session.error           → StopFailure:waiting
- *   streaming part / status → PreToolUse:working
+ * Shape is load-bearing and was verified against a real opencode run, not guessed:
  *
- * opencode does not await plugin promises, so every handler swallows its own
- * errors; status reporting must never disturb the session.
+ * - The file is an ES module.
+ * - The `default` export must be the v2 definition object (`id` + `server` +
+ *   `setup`). A bare function as `default`, or no `default` at all, makes
+ *   opencode reject the plugin outright: "Plugin must export a default definition
+ *   with an id and an effect or setup function."
+ * - v1 calls the exported factory with a context and expects the returned object's
+ *   `event` handler; v2's `setup(ctx)` hands out `ctx.event.subscribe(...)`. The
+ *   plugin supports both from one event mapping.
+ *
+ * Event mapping covers both major versions, because the same file may be loaded by
+ * either: v1 emits `session.idle` / `permission.asked` / `message.part.updated`,
+ * v2 emits `session.execution.*` / `session.next.*` / `permission.asked` /
+ * `form.created`.
  */
 export function buildOpencodeStatusPluginSource(): string {
   return `${OPENCODE_STATUS_PLUGIN_MARKER}
 // Written by RCode. Subscribes to the opencode event bus and writes the
 // \`Event:status\` file RCode's status pipeline already watches.
 // Nothing happens when RCode did not spawn this opencode process.
-//
-// opencode imports these files as ES modules, so this must be ESM: a CommonJS
-// \`module.exports\` here throws at import time and the plugin silently never
-// loads.
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 
@@ -74,35 +76,88 @@ function write(event, status) {
   }
 }
 
-export const RCodeOpencodeStatus = async (_ctx) => {
-  return {
-    event: async ({ event }) => {
+function handle(type) {
+  try {
+    if (!type) return;
+    // Waiting on the user.
+    if (type === 'permission.asked' || type === 'question.asked' || type === 'form.created') {
+      write('PermissionRequest', 'input');
+      return;
+    }
+    // Turn over.
+    if (type === 'session.idle' || type === 'session.execution.succeeded') {
+      write('Stop', 'completed');
+      return;
+    }
+    if (type === 'session.error' || type === 'session.execution.failed') {
+      write('StopFailure', 'waiting');
+      return;
+    }
+    if (type === 'session.execution.interrupted') {
+      write('StopFailure', 'waiting');
+      return;
+    }
+    // Work in progress.
+    if (
+      type === 'permission.replied' ||
+      type === 'question.replied' ||
+      type === 'question.rejected' ||
+      type === 'message.part.updated' ||
+      type === 'session.status' ||
+      type === 'session.execution.started' ||
+      type === 'session.next.prompt.admitted' ||
+      type === 'session.next.step.started' ||
+      type === 'session.next.tool.called' ||
+      type === 'session.next.tool.progress' ||
+      type === 'session.next.retried'
+    ) {
+      write('PreToolUse', 'working');
+    }
+  } catch {
+    // ignore
+  }
+}
+
+// v1 contract: the exported factory returns hooks whose 'event' receives {event}.
+export const RCodeOpencodeStatus = async (_ctx) => ({
+  event: async ({ event }) => handle(event && event.type),
+});
+
+// v2 contract: setup receives a context with an event subscription stream.
+async function setup(ctx) {
+  try {
+    if (!ctx || !ctx.event || typeof ctx.event.subscribe !== 'function') {
+      return async () => {};
+    }
+    const controller = new AbortController();
+    const consuming = (async () => {
       try {
-        const type = event && event.type;
-        if (!type) return;
-        if (type === 'permission.asked' || type === 'question.asked') {
-          write('PermissionRequest', 'input');
-        } else if (type === 'session.error') {
-          write('StopFailure', 'waiting');
-        } else if (type === 'session.idle') {
-          write('Stop', 'completed');
-        } else if (
-          type === 'permission.replied' ||
-          type === 'question.replied' ||
-          type === 'question.rejected' ||
-          type === 'message.part.updated' ||
-          type === 'session.status'
-        ) {
-          write('PreToolUse', 'working');
+        for await (const input of ctx.event.subscribe({ signal: controller.signal })) {
+          if (controller.signal.aborted) break;
+          handle(input && input.type);
         }
+      } catch {
+        // Subscription failures must not fail plugin unload.
+      }
+    })();
+    return async () => {
+      try {
+        controller.abort();
+        await consuming;
       } catch {
         // ignore
       }
-    },
-  };
-};
+    };
+  } catch {
+    return async () => {};
+  }
+}
 
-export default RCodeOpencodeStatus;
+export default {
+  id: 'rcode-status',
+  server: RCodeOpencodeStatus,
+  setup,
+};
 `;
 }
 
