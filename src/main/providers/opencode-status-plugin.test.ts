@@ -66,6 +66,15 @@ describe('opencode status plugin', () => {
     expect(src).toContain('RCODE_STATUS_DIR');
   });
 
+  it('is an ES module with a named factory — opencode loads these files as ESM', () => {
+    const src = buildOpencodeStatusPluginSource();
+    // A CommonJS `module.exports` in an ESM-parsed file throws when opencode
+    // imports it, which would silently disable the plugin.
+    expect(src).not.toMatch(/^\s*module\.exports/m);
+    expect(src).toMatch(/export const \w+ = async/);
+    expect(src).toContain('export default');
+  });
+
   it('installs once and is idempotent when the file is already current', () => {
     process.env = { OPENCODE_CONFIG_DIR: path.join(path.sep, 'cfg') };
     mock.existsSync.mockReturnValue(false);

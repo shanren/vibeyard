@@ -54,8 +54,12 @@ export function buildOpencodeStatusPluginSource(): string {
 // Written by RCode. Subscribes to the opencode event bus and writes the
 // \`Event:status\` file RCode's status pipeline already watches.
 // Nothing happens when RCode did not spawn this opencode process.
-const fs = require('node:fs');
-const path = require('node:path');
+//
+// opencode imports these files as ES modules, so this must be ESM: a CommonJS
+// \`module.exports\` here throws at import time and the plugin silently never
+// loads.
+import * as fs from 'node:fs';
+import * as path from 'node:path';
 
 const sessionId = process.env.RCODE_SESSION_ID;
 const statusDir = process.env.RCODE_STATUS_DIR;
@@ -70,11 +74,11 @@ function write(event, status) {
   }
 }
 
-module.exports = async function () {
+export const RCodeOpencodeStatus = async (_ctx) => {
   return {
-    event: async function (input) {
+    event: async ({ event }) => {
       try {
-        const type = input && input.event && input.event.type;
+        const type = event && event.type;
         if (!type) return;
         if (type === 'permission.asked' || type === 'question.asked') {
           write('PermissionRequest', 'input');
@@ -97,6 +101,8 @@ module.exports = async function () {
     },
   };
 };
+
+export default RCodeOpencodeStatus;
 `;
 }
 
