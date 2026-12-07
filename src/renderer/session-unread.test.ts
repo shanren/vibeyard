@@ -222,6 +222,21 @@ describe('session-unread', () => {
     expect(listener).toHaveBeenCalled();
   });
 
+  it('clears unread for the active session when the project switches', () => {
+    setupProjects();
+    mockAppState.activeProjectId = 'p1';
+    init();
+
+    simulateStatusChange('s2', 'working');
+    simulateStatusChange('s2', 'completed');
+    expect(isUnread('s2')).toBe(true);
+
+    // Switching to p2 emits only project-changed; s2 is now on screen.
+    mockAppState.activeProjectId = 'p2';
+    fireAppStateEvent('project-changed', { projectId: 'p2' });
+    expect(isUnread('s2')).toBe(false);
+  });
+
   it('session-changed handler is a no-op when active session is not unread', () => {
     setupProjects();
     mockAppState.activeProjectId = 'p1';

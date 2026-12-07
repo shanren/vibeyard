@@ -26,14 +26,20 @@ export function init(): void {
     }
   });
 
-  appState.on('session-changed', () => {
+  const clearActiveSessionUnread = (): void => {
     const project = appState.activeProject;
     const activeId = project?.activeSessionId;
     if (activeId && unreadSessions.has(activeId)) {
       unreadSessions.delete(activeId);
       notify();
     }
-  });
+  };
+
+  appState.on('session-changed', clearActiveSessionUnread);
+  // Switching projects also changes which session is on screen, but
+  // `setActiveProject` emits only 'project-changed' — without this the unread dot
+  // (and its status-chip row) stays on a conversation the user is looking at.
+  appState.on('project-changed', clearActiveSessionUnread);
 
   appState.on('session-removed', (data?: unknown) => {
     const d = data as { sessionId?: string } | undefined;
