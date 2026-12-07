@@ -18,12 +18,13 @@ const LINE_DOWN_ACTION = 'tui.altScreen.lineDown';
 const LINE_KEYS = ['shift+up'];
 const LINE_DOWN_KEYS = ['shift+down'];
 
-function agentDir(): string {
+/** pi's global agent directory (`~/.pi/agent`), shared by the keybinding and status helpers. */
+export function piAgentDir(): string {
   return path.join(os.homedir(), '.pi', 'agent');
 }
 
 export function keybindingsPath(): string {
-  return path.join(agentDir(), 'keybindings.json');
+  return path.join(piAgentDir(), 'keybindings.json');
 }
 
 type Bindings = Record<string, unknown>;
