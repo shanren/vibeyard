@@ -37,6 +37,13 @@ export interface CliProviderCapabilities {
   sessionIdPrefix?: string;
   contextWindow: boolean;
   hookStatus: boolean;
+  /**
+   * The provider writes `<sessionId>.events` files, the only source of Inspector
+   * timeline rows. Deliberately separate from `hookStatus`: pi and opencode report
+   * status through a generated extension/plugin but write no event stream, so an
+   * Inspector tab there would open permanently empty.
+   */
+  inspectorEvents?: boolean;
   configReading: boolean;
   shiftEnterNewline: boolean;
   /**

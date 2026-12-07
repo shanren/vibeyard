@@ -195,7 +195,7 @@
 }
 
 .status-chip:not(.empty):hover {
-  background: var(--vscode-toolbar-hoverBackground);
+  background: var(--app-hover-bg);
 }
 
 .status-chip.empty {

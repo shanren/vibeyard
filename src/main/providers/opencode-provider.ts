@@ -12,8 +12,11 @@
  * and passes it on every spawn: first spawn creates that session, later spawns
  * (app restart, "Restart session") resume it.
  *
- * Not implemented (declared off through `capabilities`): status hooks, cost,
- * context window, config reading.
+ * Not implemented (declared off through `capabilities`): an Inspector event stream
+ * (`inspectorEvents` — opencode writes no `.events` file), cost, context window,
+ * config reading. Status *is* implemented, by a generated opencode plugin that
+ * writes the same status files the hook-based providers write
+ * (`opencode-status-plugin.ts`).
  */
 
 import type { CliProvider } from './provider';

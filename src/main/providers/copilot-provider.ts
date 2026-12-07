@@ -23,6 +23,7 @@ export class CopilotProvider implements CliProvider {
       preassignedSessionId: false,
       contextWindow: false,
       hookStatus: true,
+      inspectorEvents: true,
       configReading: true,
       shiftEnterNewline: false,
       pendingPromptTrigger: 'startup-arg',

@@ -790,8 +790,8 @@ export function renderStatusChipsInto(container: HTMLElement): void;
 
 Rules:
 - `buildChipMenuEntries`: one `MenuOption` per row, `label` = `` `${projectName} · ${sessionName}` ``, `action` = `onPick(projectId, sessionId)`; a `{ separator: true }` inserted where `projectId` changes; rows beyond `STATUS_BUCKET_ROW_LIMIT` replaced by one disabled `t('titleBar.statusMore', { count })` row; an empty bucket yields one disabled `t('titleBar.statusEmpty<Bucket>')` row (no separators).
-- `initStatusChips()`: keep `const changedAt = new Map<string, number>()`; on every `onChange` from `session-activity`, `changedAt.set(id, Date.now())` and re-render; also re-render on `session-unread.onChange` and on `appState` `project-added` / `project-updated` / `project-removed` / `session-changed` / `session-removed` / `project-changed` (the two removal events are what make a closed session's row disappear). Guard with `if (appState.preferences.statusChips === false) return;`.
-- `renderStatusChipsInto(container)`: remembers `container`, clears it, appends three `<button class="status-chip" data-bucket="...">` with `icon + <span class="status-chip-count">N</span> + <span class="status-chip-label">…</span>`; `disabled` + `.empty` class when the count is 0; `onclick` opens `showContextMenu(rect.left, rect.bottom + 2, buildChipMenuEntries(...))` where `onPick` runs `appState.setActiveProject(projectId)` then `appState.setActiveSession(sessionId)`.
+- `initStatusChips()`: keep `const changedAt = new Map<string, number>()`; on every `onChange` from `session-activity`, `changedAt.set(id, Date.now())` and re-render; also re-render on `session-unread.onChange` and on `appState` `project-added` / `project-removed` / `session-changed` / `session-removed` / `project-changed` / `preferences-changed` / `state-loaded` (the two removal events are what make a closed session's row disappear). Guard with `if (appState.preferences.statusChips === false) return;`.
+- `renderStatusChipsInto(container)`: remembers `container`, clears it, appends three `<button class="status-chip" data-bucket="...">` with `icon + <span class="status-chip-count">N</span> + <span class="status-chip-label">…</span>`; `aria-disabled="true"` + `.empty` class + the empty-state copy as `title` when the count is 0 (not the native `disabled` property — Chromium shows no tooltip on a disabled button); `onclick` opens `showContextMenu(rect.left, rect.bottom + 2, buildChipMenuEntries(...))` where `onPick` runs `appState.setActiveProject(projectId)` then `appState.setActiveSession(projectId, sessionId)`.
 
 - [ ] **Step 3: Mount it in the title bar**
 
@@ -822,8 +822,8 @@ export const ICON_STATUS_COMPLETED = STROKE_ICON('<circle cx="12" cy="12" r="8"/
 
 - [ ] **Step 5: Add the i18n strings**
 
-`en.json` under `titleBar`: `statusWorking: "Working"`, `statusPending: "Needs you"`, `statusCompleted: "Completed"`, `statusEmptyWorking: "Nothing is running"`, `statusEmptyPending: "Nothing is waiting on you"`, `statusEmptyCompleted: "No unseen completions"`, `statusMore: "{{count}} more…"`.
-`zh-CN.json`: `"进行中"`, `"待处理"`, `"已完成"`, `"没有正在运行的对话"`, `"没有等你处理的对话"`, `"没有未查看的完成"`, `"还有 {{count}} 个…"`.
+`en.json` under `titleBar`: `statusWorking: "Working"`, `statusPending: "Needs you"`, `statusCompleted: "Completed"`, `statusEmptyWorking: "Nothing is running"`, `statusEmptyPending: "Nothing is waiting on you"`, `statusEmptyCompleted: "No unseen completions"`, `statusMore: "{count} more…"`.
+`zh-CN.json`: `"进行中"`, `"待处理"`, `"已完成"`, `"没有正在运行的对话"`, `"没有等你处理的对话"`, `"没有未查看的完成"`, `"还有 {count} 个…"`.
 Confirm the interpolation syntax used elsewhere in the catalogs (`t('tab.tooltip.diff', { name })` exists) and match it.
 
 - [ ] **Step 6: Run the tests and the build**

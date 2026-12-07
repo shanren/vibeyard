@@ -54,6 +54,7 @@ export class ClaudeProvider implements CliProvider {
       preassignedSessionId: false,
       contextWindow: true,
       hookStatus: true,
+      inspectorEvents: true,
       configReading: true,
       shiftEnterNewline: true,
       pendingPromptTrigger: 'startup-arg',

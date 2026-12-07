@@ -105,7 +105,7 @@ describe('status chips view', () => {
     expect(countOf('working')).toBe('1');
     expect(chip('working').disabled).toBe(false);
     expect(countOf('completed')).toBe('0');
-    expect(chip('completed').disabled).toBe(true);
+    expect(chip('completed').getAttribute('aria-disabled')).toBe('true');
   });
 
   it('treats a waiting session that never worked as nothing, not as pending', () => {
@@ -168,5 +168,35 @@ describe('status chips view', () => {
     renderStatusChipsInto(chips);
 
     expect(document.querySelectorAll('#status-chips .status-chip')).toHaveLength(0);
+  });
+});
+
+describe('status chips view — preferences and empty state', () => {
+  it('re-renders when the preference flips, without waiting for a session event', () => {
+    const host = document.getElementById('title-bar')!;
+    const chips = document.createElement('div');
+    chips.id = 'status-chips';
+    host.appendChild(chips);
+    renderStatusChipsInto(chips);
+    expect(document.querySelectorAll('#status-chips .status-chip')).toHaveLength(3);
+
+    m.state.preferences = { statusChips: false };
+    for (const cb of m.listeners.get('preferences-changed') ?? []) cb();
+    expect(document.querySelectorAll('#status-chips .status-chip')).toHaveLength(0);
+  });
+
+  it('explains an empty bucket on hover instead of looking mute', () => {
+    const host = document.getElementById('title-bar')!;
+    const chips = document.createElement('div');
+    chips.id = 'status-chips';
+    host.appendChild(chips);
+    renderStatusChipsInto(chips);
+
+    const button = chip('completed');
+    // A natively disabled button shows no tooltip at all in Chromium, so the
+    // empty state is expressed with aria-disabled and the title carries the why.
+    expect(button.disabled).toBe(false);
+    expect(button.getAttribute('aria-disabled')).toBe('true');
+    expect(button.title).toContain('No unseen completions');
   });
 });

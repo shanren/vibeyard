@@ -188,3 +188,33 @@ describe('buildChipMenuEntries', () => {
     expect(offirst(entries).disabled).toBe(true);
   });
 });
+
+describe('per-bucket ordering', () => {
+  const rowAt = (sessionId: string, projectId: string, projectName: string) => ({
+    sessionId,
+    sessionName: sessionId,
+    projectId,
+    projectName,
+    providerId: 'pi',
+  });
+
+  it('orders each menu by that menu\'s own rows, not by other buckets', () => {
+    const projects = [
+      project('p1', 'Alpha', [{ id: 'a-done' }, { id: 'a-pending' }]),
+      project('p2', 'Beta', [{ id: 'b-pending' }]),
+    ];
+    const changedAt: Record<string, number> = { 'a-done': 500, 'a-pending': 100, 'b-pending': 300 };
+    const r = selectStatusBuckets(
+      input({
+        projects,
+        statusOf: statusMap({ 'a-done': 'completed', 'a-pending': 'input', 'b-pending': 'input' }),
+        changedAtOf: (id) => changedAt[id] ?? 0,
+        isUnread: (id) => id === 'a-done',
+      }),
+    );
+    // Alpha's newest row is a *completed* one; that must not lift its pending row
+    // above Beta's newer pending row inside the pending menu.
+    expect(r.completed.map((x) => x.sessionId)).toEqual(['a-done']);
+    expect(r.pending.map((x) => x.projectName)).toEqual(['Beta', 'Alpha']);
+  });
+});

@@ -56,6 +56,13 @@ describe('pi status extension', () => {
     expect(src).toContain('RCODE_STATUS_DIR');
   });
 
+  it('skips writes when the status has not changed', () => {
+    // Every write wakes the main process watcher (read + IPC); tool calls are
+    // frequent and most of them resolve to the same 'working' status.
+    const src = buildPiStatusExtensionSource();
+    expect(src).toContain('lastPayload');
+  });
+
   it('installs once and is idempotent when the file is already current', () => {
     mock.existsSync.mockReturnValue(false);
     expect(installPiStatusExtension()).toBe(true);

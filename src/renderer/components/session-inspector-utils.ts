@@ -13,7 +13,7 @@ export function resetUIState(): void {
 
 export function canInspectSession(session: Pick<SessionRecord, 'type' | 'providerId'>): boolean {
   if (!isCliSession(session)) return false;
-  return getProviderCapabilities(session.providerId || 'claude')?.hookStatus !== false;
+  return getProviderCapabilities(session.providerId || 'claude')?.inspectorEvents === true;
 }
 
 export function getInspectedProviderId(): ProviderId {

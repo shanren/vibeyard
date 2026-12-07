@@ -79,6 +79,13 @@ describe('opencode status plugin', () => {
     expect(src).toContain('setup,');
   });
 
+  it('skips writes when the status has not changed', () => {
+    // Every write wakes the main process watcher (read + IPC); a streamed answer
+    // emits many part updates but only a handful of status changes.
+    const src = buildOpencodeStatusPluginSource();
+    expect(src).toContain('lastPayload');
+  });
+
   it('understands both opencode event vocabularies', () => {
     const src = buildOpencodeStatusPluginSource();
     // v1 names

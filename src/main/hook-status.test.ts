@@ -141,6 +141,19 @@ describe('hook-status', () => {
       expect(mockSend).toHaveBeenCalledWith('session:hookStatus', 'abc123', 'working', 'PostToolUse');
     });
 
+    it('.status is provider-agnostic: a pi/opencode-style id is consumed the same way', () => {
+      const win = createMockWin();
+      startWatching(win);
+      // pi and opencode have no shell hooks; their generated extension/plugin
+      // writes the same Event:status file, so nothing here knows the provider.
+      registerSession('ses_01H8ZK4W7Q');
+
+      vi.mocked(fs.readFileSync).mockReturnValue('Stop:completed');
+      watchCallback!('change', 'ses_01H8ZK4W7Q.status');
+
+      expect(mockSend).toHaveBeenCalledWith('session:hookStatus', 'ses_01H8ZK4W7Q', 'completed', 'Stop');
+    });
+
     it('.status with invalid content does not send', () => {
       const win = createMockWin();
       startWatching(win);

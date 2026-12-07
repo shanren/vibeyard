@@ -173,7 +173,7 @@ function showTabContextMenu(x: number, y: number, project: ProjectRecord, sessio
 
   const isCli = isCliSession(session);
   const providerCapabilities = getProviderCapabilities(session.providerId || 'claude');
-  const canInspect = isCli && providerCapabilities?.hookStatus !== false;
+  const canInspect = isCli && providerCapabilities?.inspectorEvents === true;
 
   menu.appendChild(renameItem);
   menu.appendChild(moveLeftItem);

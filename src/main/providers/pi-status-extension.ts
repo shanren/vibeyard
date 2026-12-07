@@ -51,12 +51,18 @@ const SETTLE_FALLBACK_MS = 1500;
 const sessionId = process.env.RCODE_SESSION_ID;
 const statusDir = process.env.RCODE_STATUS_DIR;
 let settleTimer: any = null;
+// Every write wakes RCode's watcher (a read plus an IPC). Tool calls are frequent
+// and most resolve to the same 'working', so only write a change.
+let lastPayload = '';
 
 function write(event: string, status: string): void {
   try {
     if (!sessionId || !statusDir) return;
+    const payload = event + ':' + status;
+    if (payload === lastPayload) return;
+    lastPayload = payload;
     fs.mkdirSync(statusDir, { recursive: true });
-    fs.writeFileSync(path.join(statusDir, sessionId + '.status'), event + ':' + status);
+    fs.writeFileSync(path.join(statusDir, sessionId + '.status'), payload);
   } catch {
     // Status reporting must never disturb the session.
   }

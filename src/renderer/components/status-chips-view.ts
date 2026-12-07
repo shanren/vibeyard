@@ -37,6 +37,12 @@ const LABEL_KEY: Record<StatusBucket, string> = {
   completed: 'titleBar.statusCompleted',
 };
 
+const EMPTY_LABEL_KEY: Record<StatusBucket, string> = {
+  working: 'titleBar.statusEmptyWorking',
+  pending: 'titleBar.statusEmptyPending',
+  completed: 'titleBar.statusEmptyCompleted',
+};
+
 /** Last status-change timestamp per session, so ordering needs no session-activity change. */
 const changedAt = new Map<string, number>();
 let host: HTMLElement | null = null;
@@ -81,9 +87,15 @@ function render(): void {
     button.type = 'button';
     button.className = 'status-chip' + (count === 0 ? ' empty' : '');
     button.dataset.bucket = bucket;
-    button.title = label;
     button.setAttribute('aria-label', `${label} (${count})`);
-    button.disabled = count === 0;
+    // A natively disabled button shows no tooltip, so the empty state is
+    // aria-disabled: the chip stays hoverable and can explain why it is empty.
+    if (count === 0) {
+      button.setAttribute('aria-disabled', 'true');
+      button.title = t(EMPTY_LABEL_KEY[bucket]);
+    } else {
+      button.title = label;
+    }
     button.innerHTML =
       `<span class="status-chip-icon" aria-hidden="true">${ICONS[bucket]}</span>` +
       `<span class="status-chip-count">${count}</span>` +
@@ -111,12 +123,14 @@ export function initStatusChips(): void {
   });
   onUnreadChange(render);
   appState.on('project-added', render);
-  appState.on('project-updated', render);
   appState.on('project-removed', render);
   appState.on('session-changed', render);
   appState.on('session-removed', render);
   appState.on('project-changed', render);
   appState.on('state-loaded', render);
+  // Both gates read live preference values: the visibility flag, and the locale the
+  // labels are translated with.
+  appState.on('preferences-changed', render);
 }
 
 /** @internal Test-only: drop the remembered timestamps. */

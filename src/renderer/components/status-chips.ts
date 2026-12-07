@@ -51,53 +51,65 @@ export interface StatusBuckets {
 export const STATUS_BUCKET_ROW_LIMIT = 50;
 
 export function selectStatusBuckets(input: StatusBucketInput): StatusBuckets {
-  const rows: Array<StatusBucketRow & { changedAt: number }> = [];
-  const bucketOf = new Map<string, StatusBucket>();
+  const collected: Array<{ bucket: StatusBucket; row: StatusBucketRow & { changedAt: number } }> = [];
 
   for (const project of input.projects) {
     for (const session of project.sessions) {
       if (!isCliSession(session)) continue;
       const bucket = bucketFor(session.id, input);
       if (!bucket) continue;
-      bucketOf.set(session.id, bucket);
-      rows.push({
-        sessionId: session.id,
-        sessionName: session.name,
-        projectId: project.id,
-        projectName: project.name,
-        providerId: session.providerId ?? 'claude',
-        changedAt: input.changedAtOf(session.id) || 0,
+      collected.push({
+        bucket,
+        row: {
+          sessionId: session.id,
+          sessionName: session.name,
+          projectId: project.id,
+          projectName: project.name,
+          providerId: session.providerId ?? 'claude',
+          changedAt: input.changedAtOf(session.id) || 0,
+        },
       });
     }
   }
 
-  // Group by project so one project's conversations stay together, order the
-  // groups by their freshest row, then order inside the group by recency. Ties
-  // fall back to names so the menu never reshuffles between renders.
-  const groups = new Map<string, typeof rows>();
+  const result: StatusBuckets = { working: [], pending: [], completed: [] };
+  for (const bucket of BUCKETS) {
+    result[bucket] = orderForMenu(collected.filter((c) => c.bucket === bucket).map((c) => c.row));
+  }
+  return result;
+}
+
+const BUCKETS: StatusBucket[] = ['working', 'pending', 'completed'];
+
+type OrderedRow = StatusBucketRow & { changedAt: number };
+
+/**
+ * Group by project so one project's conversations stay together, order the groups
+ * by their freshest row, then order inside the group by recency. Ties fall back to
+ * names so a menu never reshuffles between renders.
+ *
+ * Applied per bucket: ordering the buckets against each other would let a very
+ * recent *completed* row lift its project's *pending* row above a newer pending row
+ * in another project, so the pending menu would look unsorted.
+ */
+function orderForMenu(rows: OrderedRow[]): StatusBucketRow[] {
+  const byRecency = (a: OrderedRow, b: OrderedRow): number =>
+    b.changedAt - a.changedAt ||
+    a.projectName.localeCompare(b.projectName) ||
+    a.sessionName.localeCompare(b.sessionName);
+
+  const groups = new Map<string, OrderedRow[]>();
   for (const row of rows) {
     const group = groups.get(row.projectId);
     if (group) group.push(row);
     else groups.set(row.projectId, [row]);
   }
 
-  const byRecency = (a: (typeof rows)[number], b: (typeof rows)[number]): number =>
-    b.changedAt - a.changedAt ||
-    a.projectName.localeCompare(b.projectName) ||
-    a.sessionName.localeCompare(b.sessionName);
-
-  const orderedGroups = [...groups.values()]
+  return [...groups.values()]
     .map((group) => group.sort(byRecency))
-    .sort((a, b) => byRecency(a[0], b[0]));
-
-  const result: StatusBuckets = { working: [], pending: [], completed: [] };
-  for (const row of orderedGroups.flat()) {
-    const bucket = bucketOf.get(row.sessionId);
-    if (!bucket) continue;
-    const { changedAt: _changedAt, ...display } = row;
-    result[bucket].push(display);
-  }
-  return result;
+    .sort((a, b) => byRecency(a[0], b[0]))
+    .flat()
+    .map(({ changedAt: _changedAt, ...display }) => display);
 }
 
 function bucketFor(sessionId: string, input: StatusBucketInput): StatusBucket | null {

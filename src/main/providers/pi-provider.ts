@@ -14,9 +14,12 @@
  * that session and every later spawn (app restart, "Restart session") resumes it —
  * no hooks or transcript scraping needed.
  *
- * Not implemented (and declared off through `capabilities`): status hooks, cost,
- * context window, config reading. `pi` also has `--session-dir`, so a future
- * version can point sessions at a RCode-owned directory.
+ * Not implemented (and declared off through `capabilities`): an Inspector event
+ * stream (`inspectorEvents` — pi writes no `.events` file), cost, context window,
+ * config reading. Status *is* implemented, by a generated pi extension that writes
+ * the same status files the hook-based providers write
+ * (`pi-status-extension.ts`). `pi` also has `--session-dir`, so a future version
+ * can point sessions at a RCode-owned directory.
  */
 
 import type { CliProvider, TranscriptDescriptor } from './provider';

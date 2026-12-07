@@ -65,12 +65,18 @@ import * as path from 'node:path';
 
 const sessionId = process.env.RCODE_SESSION_ID;
 const statusDir = process.env.RCODE_STATUS_DIR;
+// Every write wakes RCode's watcher (a read plus an IPC). A streamed answer emits
+// many part updates that all resolve to 'working', so only write a change.
+let lastPayload = '';
 
 function write(event, status) {
   try {
     if (!sessionId || !statusDir) return;
+    const payload = event + ':' + status;
+    if (payload === lastPayload) return;
+    lastPayload = payload;
     fs.mkdirSync(statusDir, { recursive: true });
-    fs.writeFileSync(path.join(statusDir, sessionId + '.status'), event + ':' + status);
+    fs.writeFileSync(path.join(statusDir, sessionId + '.status'), payload);
   } catch {
     // Status reporting must never disturb the session.
   }

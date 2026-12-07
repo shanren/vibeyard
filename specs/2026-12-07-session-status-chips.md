@@ -52,10 +52,10 @@
         └────────────────────────────────┘
 ```
 
-- chip = 图标 + 数字 + 短标签，颜色用现成 token `--app-status-working` / `--app-status-input`（待处理沿用待权限的橙黄）/ `--app-status-completed`；计数为 0 时整颗 chip 降为 `--vscode-disabledForeground` 并不可点（hover 有 tooltip 说明）。
+- chip = 图标 + 数字 + 短标签，颜色用现成 token `--app-status-working` / `--app-status-input`（待处理沿用待权限的橙黄）/ `--app-status-completed`；计数为 0 时整颗 chip 降为 `--vscode-disabledForeground`、用 `aria-disabled`（**不用原生 `disabled`** —— 原生禁用的按钮在 Chromium 里连 tooltip 都不显示）承载不可点语义，tooltip 说明为什么是空的。
 - 三颗 chip 常驻（不因 0 而消失），位置稳定；单项目时也在（与 Active Sessions 面板「多项目才显示」的规则不同 —— 那块的目的是避免重复 tab bar，chip 的目的是全局汇总）。
-- 菜单最多 50 行，超出底部一行 `还有 N 个…`。排序规则（唯一解释，优先键是分组不是全局时间）：**先按项目分组，组间按该组最近一条的时间倒序，组内按时间倒序**，时间相同则以 `项目名`、`对话名` 字典序兜底。选这一条而不是「全局时间倒序 + 碰巧同项目才分隔」，是因为同一个项目的几个对话聚在一起才扫得动；代价是全局最新的一条可能不在第一行。
-- 菜单为空时显示一行不可点的 `没有已完成对话`。
+- 菜单最多 50 行，超出底部一行 `还有 N 个…`。排序规则（唯一解释，优先键是分组不是全局时间）：**先按项目分组，组间按该组在本档内最近一条的时间倒序，组内按时间倒序**（分组和排序都在单个档内做，不能拿其他档的新旧来给本档排位，否则「待处理」菜单会因为某个项目刚完成了一条更晚的对话而看起来乱序），时间相同则以 `项目名`、`对话名` 字典序兜底。选这一条而不是「全局时间倒序 + 碰巧同项目才分隔」，是因为同一个项目的几个对话聚在一起才扫得动；代价是全局最新的一条可能不在第一行。
+- 菜单为空时显示一行不可点的「没有已完成的对话」。注意这是**防御性分支**：计数为 0 时 chip 本身不可点，菜单根本不会被打开，只有「渲染后到点击前恰好被清空」才会走到。空态的说明由 chip 自己的 tooltip 承担（见下一条）。
 - 键盘可达：chip 可 Tab 聚焦，Enter 展开，Esc 关闭（复用现有菜单的单开与点击外部关闭逻辑）。
 - 会话被关掉 / 项目被移除时，对应行立即消失（订阅 `session-removed` / `project-removed`）。
 
@@ -170,7 +170,7 @@ CLI hook / 扩展 ──写文件──> <os.tmpdir()>/rcode/<sessionId>.status 
 - `session-unread.ts` 需要一处修补：目前它只在 `session-changed` 时清 unread（`state.ts` 的 `setActiveProject` 只发 `project-changed`）。不修的话，从左侧项目行切过去时，屏幕上正看着的那个已完成的对话仍挂在「已完成」里并保留未读点。改成 `session-changed` 或 `project-changed` 都走同一段「清除当前活跃会话的 unread」，顺手把现有未读点的一个旧毛病一起修了。
 - `initStatusChips()` 在 `index.ts` 的初始化表里注册；订阅 `session-activity.onChange`、`session-unread.onChange`、`appState` 的 `project-added/removed`、`session-added/removed`、`session-changed`。
 - 挂在 `renderTitleBar()`（`components/title-bar.ts`）里 `+#新建项目` 之后、`spacer` 之前 —— 位置由现有 DOM 顺序自然给出，Windows 的 titleBarOverlay 系统按钮在最右，chip 在 spacer 左侧不会撞上。
-- 菜单复用 `showContextMenu(entries)`（`src/renderer/context-menu.ts`，已支持 `MenuSeparator`），每条 `MenuOption.onClick` 调 `appState.setActiveProject(projectId)` + `setActiveSession(sessionId)`。
+- 菜单复用 `showContextMenu(entries)`（`src/renderer/context-menu.ts`，已支持 `MenuSeparator`），每条 `MenuOption.onClick` 调 `appState.setActiveProject(projectId)` + `setActiveSession(projectId, sessionId)`。
 - 新图标加到 `src/renderer/icons.ts`（沿用 `STROKE_ICON` 风格）：进行中=旋转/脉冲圆，待处理=问号圆或半圆，已完成=对勾圆。样式放 `styles/title-bar.css`，只准用 token。
 
 ## 6. 方案选择（三个入口 × 三个位置）
