@@ -13,6 +13,7 @@ import { appState } from '../state.js';
 import { t } from '../i18n.js';
 import { isMac, isWin } from '../platform.js';
 import { promptNewProject, toggleSidebar } from './sidebar.js';
+import { renderStatusChipsInto } from './status-chips-view.js';
 import { showPreferencesModal } from './preferences-modal.js';
 import { quickNewSession } from './tab-bar/session-menu.js';
 import { closeSessionWithConfirm } from '../session-close.js';
@@ -69,6 +70,14 @@ export function renderTitleBar(root: HTMLElement): void {
       '<line x1="5" y1="12" x2="19" y2="12"/>',
     ]),
   );
+
+  // Session status chips sit next to "new project" because their counts are
+  // global; the menu they open switches projects. Rebuilt with the bar so a
+  // locale/theme re-render cannot leave them stranded.
+  const chips = document.createElement('div');
+  chips.id = 'status-chips';
+  root.appendChild(chips);
+  renderStatusChipsInto(chips);
 
   const spacer = document.createElement('div');
   spacer.className = 'titlebar-spacer';

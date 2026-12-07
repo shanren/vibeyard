@@ -321,7 +321,14 @@
       "label": "帮助",
       "preferences": "设置",
       "shortcuts": "键盘快捷键"
-    }
+    },
+    "statusWorking": "进行中",
+    "statusPending": "待处理",
+    "statusCompleted": "已完成",
+    "statusEmptyWorking": "没有正在运行的对话",
+    "statusEmptyPending": "没有等你处理的对话",
+    "statusEmptyCompleted": "没有未查看的完成",
+    "statusMore": "还有 {count} 个…"
   },
   "activityBar": {
     "projects": "项目",

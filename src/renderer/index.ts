@@ -2,6 +2,7 @@ import { appState } from './state.js';
 import { planShellOpen, findProjectForDirectory } from './state/shell-open.js';
 import { initSidebar } from './components/sidebar.js';
 import { initTitleBar } from './components/title-bar.js';
+import { initStatusChips } from './components/status-chips-view.js';
 import { initTabBar } from './components/tab-bar.js';
 import { initExplorerPanel } from './components/explorer-panel.js';
 import { initSplitLayout } from './components/split-layout.js';
@@ -224,6 +225,7 @@ async function main(): Promise<void> {
   // Initialize components (per-step timing under RCODE_TIMING)
   const inits: [string, () => void][] = [
     ['session-unread', initSessionUnread], ['sidebar', initSidebar], ['title-bar', initTitleBar],
+    ['status-chips', initStatusChips],
     ['tab-bar', initTabBar], ['explorer', initExplorerPanel], ['split-layout', initSplitLayout],
     ['keybindings', initKeybindings], ['notif-sound', initNotificationSound], ['notif-desktop', initNotificationDesktop],
     ['project-terminal', initProjectTerminal], ['git-panel', initGitPanel], ['active-sessions', initActiveSessions],

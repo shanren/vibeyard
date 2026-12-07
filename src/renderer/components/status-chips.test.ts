@@ -1,5 +1,14 @@
 import { describe, it, expect } from 'vitest';
-import { selectStatusBuckets, STATUS_BUCKET_ROW_LIMIT, type StatusBucketInput } from './status-chips';
+import {
+  buildChipMenuEntries,
+  selectStatusBuckets,
+  STATUS_BUCKET_ROW_LIMIT,
+  type StatusBucketInput,
+} from './status-chips';
+import { isSeparator, type MenuEntry, type MenuOption } from './context-menu';
+
+const isMenuOption = (e: MenuEntry): e is MenuOption => !isSeparator(e);
+const offirst = (entries: MenuEntry[]): MenuOption => entries[0] as MenuOption;
 import type { SessionStatus } from '../session-activity';
 import type { ProjectRecord } from '../../shared/types';
 
@@ -128,5 +137,54 @@ describe('selectStatusBuckets', () => {
 
   it('exposes a row limit for the menu', () => {
     expect(STATUS_BUCKET_ROW_LIMIT).toBe(50);
+  });
+});
+
+describe('buildChipMenuEntries', () => {
+  const row = (sessionId: string, sessionName: string, projectId = 'p1', projectName = 'vibeyard') => ({
+    sessionId,
+    sessionName,
+    projectId,
+    projectName,
+    providerId: 'pi',
+  });
+  const empty = { working: [], pending: [], completed: [] };
+  const opts = (rows: ReturnType<typeof row>[]) => rows.filter(isMenuOption);
+
+  it('labels each row "project · session" and calls back with both ids', () => {
+    const picked: Array<[string, string]> = [];
+    const entries = buildChipMenuEntries(
+      { ...empty, completed: [row('s1', 'Fix hooks')] },
+      'completed',
+      (projectId, sessionId) => picked.push([projectId, sessionId]),
+    );
+    const option = opts(entries)[0];
+    expect(option.label).toBe('vibeyard · Fix hooks');
+    option.action();
+    expect(picked).toEqual([['p1', 's1']]);
+  });
+
+  it('inserts a separator where the project changes', () => {
+    const entries = buildChipMenuEntries(
+      { ...empty, working: [row('a', 'one'), row('b', 'two', 'p2', 'orca')] },
+      'working',
+      () => {},
+    );
+    expect(entries.filter(isSeparator)).toHaveLength(1);
+  });
+
+  it('caps the rows and appends a "N more" line', () => {
+    const rows = Array.from({ length: STATUS_BUCKET_ROW_LIMIT + 5 }, (_, i) => row(`s${i}`, `n${i}`));
+    const entries = buildChipMenuEntries({ ...empty, working: rows }, 'working', () => {});
+    const options = opts(entries);
+    expect(options).toHaveLength(STATUS_BUCKET_ROW_LIMIT + 1);
+    expect(options.at(-1)?.label).toContain('5');
+    expect(options.at(-1)?.disabled).toBe(true);
+  });
+
+  it('shows one disabled row when the bucket is empty', () => {
+    const entries = buildChipMenuEntries(empty, 'working', () => {});
+    expect(entries).toHaveLength(1);
+    expect(offirst(entries).disabled).toBe(true);
   });
 });

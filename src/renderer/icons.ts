@@ -21,6 +21,11 @@ export const ICON_GIT = STROKE_ICON('<circle cx="6" cy="6" r="2.5"/><circle cx="
 export const ICON_TERMINAL = STROKE_ICON('<path d="m4 17 6-6-6-6"/><path d="M12 19h8"/>');
 
 // "A menu opens from here" — the branch switcher on a project row.
+// Session status — one glyph per title-bar chip.
+export const ICON_STATUS_WORKING = STROKE_ICON('<circle cx="12" cy="12" r="8"/><path d="M12 12l4-2.5"/>');
+export const ICON_STATUS_PENDING = STROKE_ICON('<circle cx="12" cy="12" r="8"/><path d="M9.6 9.4a2.5 2.5 0 1 1 3.4 2.3c-.6.3-1 .9-1 1.6v.4"/><circle cx="12" cy="17" r="0.7" fill="currentColor"/>');
+export const ICON_STATUS_COMPLETED = STROKE_ICON('<circle cx="12" cy="12" r="8"/><path d="m8.6 12.2 2.4 2.4 4.4-4.8"/>');
+
 export const ICON_CHEVRON_DOWN = STROKE_ICON('<path d="m7 10 5 5 5-5"/>');
 
 export const ICON_MENU = STROKE_ICON('<line x1="4" x2="20" y1="12" y2="12"/><line x1="4" x2="20" y1="6" y2="6"/><line x1="4" x2="20" y1="18" y2="18"/>');

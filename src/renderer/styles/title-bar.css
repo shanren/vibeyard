@@ -139,3 +139,66 @@
   background: var(--vscode-menu-selectionBackground);
   color: var(--vscode-menu-selectionForeground);
 }
+
+/* ---- Session status chips (进行中 / 待处理 / 已完成) ----------------------
+   Live global counts; clicking one opens the project · session menu. Colors come
+   from the shared status tokens, never literals. */
+
+#status-chips {
+  display: flex;
+  align-items: center;
+  gap: var(--app-space-2);
+  -webkit-app-region: no-drag;
+}
+
+.status-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 22px;
+  padding: 0 8px;
+  border: var(--app-line-width) solid transparent;
+  border-radius: var(--app-radius-control);
+  background: transparent;
+  font-family: inherit;
+  font-size: var(--app-font-size-base);
+  line-height: 1;
+  cursor: pointer;
+  color: var(--app-text);
+}
+
+.status-chip-icon {
+  display: inline-flex;
+  align-items: center;
+}
+
+.status-chip-icon svg {
+  width: 13px;
+  height: 13px;
+}
+
+.status-chip-count {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+.status-chip[data-bucket='working'] {
+  color: var(--app-status-working);
+}
+
+.status-chip[data-bucket='pending'] {
+  color: var(--app-status-input);
+}
+
+.status-chip[data-bucket='completed'] {
+  color: var(--app-status-completed);
+}
+
+.status-chip:not(.empty):hover {
+  background: var(--vscode-toolbar-hoverBackground);
+}
+
+.status-chip.empty {
+  color: var(--vscode-disabledForeground);
+  cursor: default;
+}

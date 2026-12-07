@@ -1,6 +1,8 @@
 import type { ProjectRecord } from '../../shared/types';
 import type { SessionStatus } from '../session-activity';
 import { isCliSession } from '../session-utils';
+import { t } from '../i18n';
+import type { MenuEntry } from './context-menu';
 
 /**
  * Status chips: one global rollup of what every open CLI session is doing,
@@ -113,3 +115,47 @@ function bucketFor(sessionId: string, input: StatusBucketInput): StatusBucket | 
       return null;
   }
 }
+
+/**
+ * Menu entries for one bucket: `project · session` rows, a rule where the project
+ * changes, and a single disabled row when there is nothing to show.
+ *
+ * Pure and DOM-free so the row/label/limit rules are unit-tested without a menu.
+ */
+export function buildChipMenuEntries(
+  buckets: StatusBuckets,
+  bucket: StatusBucket,
+  onPick: (projectId: string, sessionId: string) => void,
+): MenuEntry[] {
+  const rows = buckets[bucket];
+  const emptyKey = EMPTY_LABEL_KEY[bucket];
+  if (rows.length === 0) {
+    return [{ label: t(emptyKey), action: () => {}, disabled: true }];
+  }
+
+  const shown = rows.slice(0, STATUS_BUCKET_ROW_LIMIT);
+  const entries: MenuEntry[] = [];
+  let lastProjectId: string | null = null;
+  for (const row of shown) {
+    if (lastProjectId !== null && row.projectId !== lastProjectId) {
+      entries.push({ separator: true });
+    }
+    lastProjectId = row.projectId;
+    entries.push({
+      label: `${row.projectName} · ${row.sessionName}`,
+      action: () => onPick(row.projectId, row.sessionId),
+    });
+  }
+
+  const hidden = rows.length - shown.length;
+  if (hidden > 0) {
+    entries.push({ label: t('titleBar.statusMore', { count: hidden }), action: () => {}, disabled: true });
+  }
+  return entries;
+}
+
+const EMPTY_LABEL_KEY: Record<StatusBucket, string> = {
+  working: 'titleBar.statusEmptyWorking',
+  pending: 'titleBar.statusEmptyPending',
+  completed: 'titleBar.statusEmptyCompleted',
+};

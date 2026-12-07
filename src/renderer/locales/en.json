@@ -321,7 +321,14 @@
       "label": "Help",
       "preferences": "Preferences",
       "shortcuts": "Keyboard Shortcuts"
-    }
+    },
+    "statusWorking": "Working",
+    "statusPending": "Needs you",
+    "statusCompleted": "Completed",
+    "statusEmptyWorking": "Nothing is running",
+    "statusEmptyPending": "Nothing is waiting on you",
+    "statusEmptyCompleted": "No unseen completions",
+    "statusMore": "{count} more…"
   },
   "activityBar": {
     "projects": "Projects",
