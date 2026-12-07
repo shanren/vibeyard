@@ -79,6 +79,7 @@ const defaultPreferences: Preferences = {
   autoTitleEnabled: true,
   confirmCloseWorkingSession: true,
   closeToTray: true,
+  statusChips: true,
   copyOnSelect: false,
   zoomFactor: 1.0,
   sidebarViews: { gitPanel: true, sessions: true, fileTree: true, activeSessions: true },

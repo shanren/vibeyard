@@ -230,6 +230,11 @@ export interface Preferences {
    * File ▸ Quit). Set to false to get the old "X asks, then quits" behaviour.
    */
   closeToTray?: boolean;
+  /**
+   * Show the session status chips (进行中 / 待处理 / 已完成) in the title bar.
+   * Absent ⇒ true.
+   */
+  statusChips?: boolean;
   zoomFactor?: number;
   /** Terminal font size in px. Absent ⇒ 13 (TERMINAL_FONT_SIZE_DEFAULT). */
   terminalFontSize?: number;

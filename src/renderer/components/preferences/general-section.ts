@@ -15,6 +15,7 @@ export function createGeneralSection(ctx: PreferencesContext): SectionController
   let autoTitleCheckbox: HTMLInputElement | null = null;
   let confirmCloseCheckbox: HTMLInputElement | null = null;
   let closeToTrayCheckbox: HTMLInputElement | null = null;
+  let statusChipsCheckbox: HTMLInputElement | null = null;
   let copyOnSelectCheckbox: HTMLInputElement | null = null;
 
   return {
@@ -105,6 +106,10 @@ export function createGeneralSection(ctx: PreferencesContext): SectionController
       closeToTrayCheckbox = closeToTray.checkbox;
       container.appendChild(closeToTray.row);
 
+      const statusChips = toggleRow('pref-status-chips', t('general.statusChips'), appState.preferences.statusChips !== false);
+      statusChipsCheckbox = statusChips.checkbox;
+      container.appendChild(statusChips.row);
+
       const copyOnSelect = toggleRow('pref-copy-on-select', t('general.copyOnSelect'), appState.preferences.copyOnSelect ?? false);
       copyOnSelectCheckbox = copyOnSelect.checkbox;
       container.appendChild(copyOnSelect.row);
@@ -117,6 +122,7 @@ export function createGeneralSection(ctx: PreferencesContext): SectionController
       if (autoTitleCheckbox) appState.setPreference('autoTitleEnabled', autoTitleCheckbox.checked);
       if (confirmCloseCheckbox) appState.setPreference('confirmCloseWorkingSession', confirmCloseCheckbox.checked);
       if (closeToTrayCheckbox) appState.setPreference('closeToTray', closeToTrayCheckbox.checked);
+      if (statusChipsCheckbox) appState.setPreference('statusChips', statusChipsCheckbox.checked);
       if (copyOnSelectCheckbox) appState.setPreference('copyOnSelect', copyOnSelectCheckbox.checked);
       if (providerSelect) appState.setPreference('defaultProvider', providerSelect.getValue() as ProviderId);
     },

@@ -24,7 +24,7 @@ const DEFAULT_STATE: PersistedState = {
   version: 1,
   projects: [],
   activeProjectId: null,
-  preferences: { soundOnSessionWaiting: true, notificationsDesktop: true, debugMode: false, insightsEnabled: true, autoTitleEnabled: true, confirmCloseWorkingSession: true, closeToTray: true, locale: 'en' },
+  preferences: { soundOnSessionWaiting: true, notificationsDesktop: true, debugMode: false, insightsEnabled: true, autoTitleEnabled: true, confirmCloseWorkingSession: true, closeToTray: true, statusChips: true, locale: 'en' },
 };
 
 beforeEach(() => {
@@ -120,6 +120,10 @@ describe('flushState', () => {
 
   // The close-to-tray preference is read here during shutdown, where the debounced
   // disk write has not landed yet.
+  it('defaults the status chips on', () => {
+    expect(loadState().preferences.statusChips).toBe(true);
+  });
+
   it('exposes the state the renderer last pushed, before it is written', () => {
     const pending: PersistedState = {
       ...DEFAULT_STATE,

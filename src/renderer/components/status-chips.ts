@@ -1,0 +1,115 @@
+import type { ProjectRecord } from '../../shared/types';
+import type { SessionStatus } from '../session-activity';
+import { isCliSession } from '../session-utils';
+
+/**
+ * Status chips: one global rollup of what every open CLI session is doing,
+ * rendered in the title bar and opened as a `project · session` menu.
+ *
+ * The three buckets are not simply three statuses:
+ *
+ * - 进行中 is `working`.
+ * - 待处理 is `input` (a permission/question prompt), plus `waiting` **only** for a
+ *   session that has actually worked at some point and is not sitting in the
+ *   interrupted state. `initSession` seeds every spawn to `waiting` and the
+ *   SessionStart hook also maps to `waiting`, so the raw status alone would put
+ *   every brand-new tab in "needs you".
+ * - 已完成 is `completed` **and unread**: completion is sticky until the next
+ *   prompt, so listing every completed session would recreate the original
+ *   problem with a green dot. Entering the session clears the unread flag and the
+ *   row leaves the list.
+ */
+export type StatusBucket = 'working' | 'pending' | 'completed';
+
+export interface StatusBucketRow {
+  sessionId: string;
+  sessionName: string;
+  projectId: string;
+  projectName: string;
+  providerId: string;
+}
+
+export interface StatusBucketInput {
+  projects: ProjectRecord[];
+  statusOf: (sessionId: string) => SessionStatus;
+  /** Timestamp of the session's last status change; drives ordering. */
+  changedAtOf: (sessionId: string) => number;
+  isUnread: (sessionId: string) => boolean;
+  hasWorked: (sessionId: string) => boolean;
+  isInterrupted: (sessionId: string) => boolean;
+}
+
+export interface StatusBuckets {
+  working: StatusBucketRow[];
+  pending: StatusBucketRow[];
+  completed: StatusBucketRow[];
+}
+
+/** Rows the menu will render before collapsing the rest into a "N more" line. */
+export const STATUS_BUCKET_ROW_LIMIT = 50;
+
+export function selectStatusBuckets(input: StatusBucketInput): StatusBuckets {
+  const rows: Array<StatusBucketRow & { changedAt: number }> = [];
+  const bucketOf = new Map<string, StatusBucket>();
+
+  for (const project of input.projects) {
+    for (const session of project.sessions) {
+      if (!isCliSession(session)) continue;
+      const bucket = bucketFor(session.id, input);
+      if (!bucket) continue;
+      bucketOf.set(session.id, bucket);
+      rows.push({
+        sessionId: session.id,
+        sessionName: session.name,
+        projectId: project.id,
+        projectName: project.name,
+        providerId: session.providerId ?? 'claude',
+        changedAt: input.changedAtOf(session.id) || 0,
+      });
+    }
+  }
+
+  // Group by project so one project's conversations stay together, order the
+  // groups by their freshest row, then order inside the group by recency. Ties
+  // fall back to names so the menu never reshuffles between renders.
+  const groups = new Map<string, typeof rows>();
+  for (const row of rows) {
+    const group = groups.get(row.projectId);
+    if (group) group.push(row);
+    else groups.set(row.projectId, [row]);
+  }
+
+  const byRecency = (a: (typeof rows)[number], b: (typeof rows)[number]): number =>
+    b.changedAt - a.changedAt ||
+    a.projectName.localeCompare(b.projectName) ||
+    a.sessionName.localeCompare(b.sessionName);
+
+  const orderedGroups = [...groups.values()]
+    .map((group) => group.sort(byRecency))
+    .sort((a, b) => byRecency(a[0], b[0]));
+
+  const result: StatusBuckets = { working: [], pending: [], completed: [] };
+  for (const row of orderedGroups.flat()) {
+    const bucket = bucketOf.get(row.sessionId);
+    if (!bucket) continue;
+    const { changedAt: _changedAt, ...display } = row;
+    result[bucket].push(display);
+  }
+  return result;
+}
+
+function bucketFor(sessionId: string, input: StatusBucketInput): StatusBucket | null {
+  const status = input.statusOf(sessionId);
+  switch (status) {
+    case 'working':
+      return 'working';
+    case 'input':
+      return 'pending';
+    case 'waiting':
+      return input.hasWorked(sessionId) && !input.isInterrupted(sessionId) ? 'pending' : null;
+    case 'completed':
+      return input.isUnread(sessionId) ? 'completed' : null;
+    default:
+      return null;
+  }
+}

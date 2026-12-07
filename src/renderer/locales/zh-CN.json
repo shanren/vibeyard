@@ -18,7 +18,8 @@
     "autoNameSessions": "根据对话标题自动命名会话",
     "confirmClosingActiveSession": "关闭活动会话前进行确认",
     "copyOnSelect": "选中即复制",
-    "closeToTray": "关闭窗口后保留在托盘运行"
+    "closeToTray": "关闭窗口后保留在托盘运行",
+    "statusChips": "在标题栏显示会话状态"
   },
   "appearance": {
     "theme": "主题",
