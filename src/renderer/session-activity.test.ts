@@ -7,6 +7,8 @@ import {
   getStatus,
   onChange,
   _resetForTesting,
+  hasWorked,
+  isInterrupted,
 } from './session-activity';
 
 beforeEach(() => {
@@ -252,5 +254,34 @@ describe('Stop-resolved-working fallback', () => {
     setIdle('s1');
     vi.advanceTimersByTime(10 * 60 * 1000);
     expect(getStatus('s1')).toBe('idle');
+  });
+});
+
+describe('hasWorked / isInterrupted', () => {
+  it('hasWorked is false for a freshly initialised session', () => {
+    initSession('s1');
+    expect(hasWorked('s1')).toBe(false);
+  });
+
+  it('hasWorked becomes true once the session reports working, and stays true', () => {
+    initSession('s1');
+    setHookStatus('s1', 'working');
+    expect(hasWorked('s1')).toBe(true);
+    setHookStatus('s1', 'completed');
+    expect(hasWorked('s1')).toBe(true);
+  });
+
+  it('isInterrupted reflects notifyInterrupt and is cleared by UserPromptSubmit', () => {
+    initSession('s1');
+    setHookStatus('s1', 'working');
+    notifyInterrupt('s1');
+    expect(isInterrupted('s1')).toBe(true);
+    setHookStatus('s1', 'working', 'UserPromptSubmit');
+    expect(isInterrupted('s1')).toBe(false);
+  });
+
+  it('hasWorked and isInterrupted are false for an unknown session', () => {
+    expect(hasWorked('nope')).toBe(false);
+    expect(isInterrupted('nope')).toBe(false);
   });
 });

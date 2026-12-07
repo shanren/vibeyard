@@ -5,6 +5,8 @@ type StatusChangeCallback = (sessionId: string, status: SessionStatus) => void;
 interface SessionState {
   status: SessionStatus;
   interrupted: boolean;
+  /** Has this session ever been in 'working'? Distinguishes "waiting on you" from "never reported". */
+  worked: boolean;
 }
 
 const sessions = new Map<string, SessionState>();
@@ -35,6 +37,7 @@ function setStatus(sessionId: string, status: SessionStatus): void {
   const state = sessions.get(sessionId);
   if (!state || state.status === status) return;
   state.status = status;
+  if (status === 'working') state.worked = true;
   for (const cb of listeners) cb(sessionId, status);
 }
 
@@ -78,7 +81,7 @@ export function setHookStatus(sessionId: string, status: 'working' | 'waiting' |
 }
 
 export function initSession(sessionId: string): void {
-  sessions.set(sessionId, { status: 'waiting', interrupted: false });
+  sessions.set(sessionId, { status: 'waiting', interrupted: false, worked: false });
   for (const cb of listeners) cb(sessionId, 'waiting');
 }
 
@@ -103,6 +106,23 @@ export function removeSession(sessionId: string): void {
 
 export function getStatus(sessionId: string): SessionStatus {
   return sessions.get(sessionId)?.status ?? 'idle';
+}
+
+/**
+ * Has this session ever been in 'working'?
+ *
+ * A freshly spawned session is seeded to 'waiting', and the SessionStart hook
+ * also maps to 'waiting', so "waiting" alone cannot tell a brand-new tab from an
+ * agent that stopped and needs an answer. Status chips use this to keep empty
+ * sessions out of the "needs you" bucket.
+ */
+export function hasWorked(sessionId: string): boolean {
+  return sessions.get(sessionId)?.worked === true;
+}
+
+/** True between an Esc interrupt and the next definitive hook event. */
+export function isInterrupted(sessionId: string): boolean {
+  return sessions.get(sessionId)?.interrupted === true;
 }
 
 export function onChange(callback: StatusChangeCallback): () => void {
