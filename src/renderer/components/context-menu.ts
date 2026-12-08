@@ -1,5 +1,5 @@
 let activeMenu: HTMLElement | null = null;
-let pendingCloseHandler: ((e: Event) => void) | null = null;
+let detachClose: (() => void) | null = null;
 
 export interface MenuOption {
   label: string;
@@ -20,12 +20,7 @@ export function isSeparator(entry: MenuEntry): entry is MenuSeparator {
 }
 
 export function showContextMenu(x: number, y: number, options: MenuEntry[]): void {
-  if (pendingCloseHandler) {
-    document.removeEventListener('click', pendingCloseHandler);
-    document.removeEventListener('keydown', pendingCloseHandler);
-    pendingCloseHandler = null;
-  }
-
+  // Also detaches the previous menu's listeners — see `hideContextMenu`.
   hideContextMenu();
 
   const menu = document.createElement('div');
@@ -60,25 +55,43 @@ export function showContextMenu(x: number, y: number, options: MenuEntry[]): voi
   document.body.appendChild(menu);
   activeMenu = menu;
 
-  // Close on next click or Escape
+  // Dismiss on the next press anywhere else, or on Escape.
+  //
+  // This listens in the CAPTURE phase on purpose. Renderer code all over the app
+  // calls `stopPropagation()` in its own click handlers (file-tree rows, git-panel
+  // buttons, Explorer search rows, the Active Sessions panel, the branch switcher),
+  // so a bubble-phase document listener never ran when the user clicked one of
+  // them — which made the menu look impossible to dismiss except by picking one of
+  // its own rows. Capture runs before any of those handlers, so nothing downstream
+  // can swallow it. No `requestAnimationFrame` deferral is needed either: the
+  // gesture that opened the menu already dispatched its `pointerdown`.
   const close = (e: Event) => {
-    if (e instanceof KeyboardEvent && e.key !== 'Escape') return;
+    if (e instanceof KeyboardEvent) {
+      if (e.key !== 'Escape') return;
+    } else if (e.target instanceof Node && menu.contains(e.target)) {
+      // Inside the menu: a row closes it via its own handler.
+      return;
+    }
     hideContextMenu();
-    document.removeEventListener('click', close);
-    document.removeEventListener('keydown', close);
-    pendingCloseHandler = null;
   };
-  // Delay to avoid the triggering contextmenu click from immediately closing
-  requestAnimationFrame(() => {
-    document.addEventListener('click', close);
-    document.addEventListener('keydown', close);
-    pendingCloseHandler = close;
-  });
+  document.addEventListener('pointerdown', close, true);
+  document.addEventListener('keydown', close, true);
+  detachClose = () => {
+    document.removeEventListener('pointerdown', close, true);
+    document.removeEventListener('keydown', close, true);
+  };
 }
 
 export function hideContextMenu(): void {
+  detachClose?.();
+  detachClose = null;
   if (activeMenu) {
     activeMenu.remove();
     activeMenu = null;
   }
+}
+
+/** Whether a menu is currently on screen (used for click-again-to-close toggles). */
+export function isContextMenuOpen(): boolean {
+  return activeMenu !== null;
 }

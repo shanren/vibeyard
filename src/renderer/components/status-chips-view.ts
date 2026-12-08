@@ -2,7 +2,7 @@ import { appState } from '../state';
 import { getStatus, hasWorked, isInterrupted, onChange as onActivityChange } from '../session-activity';
 import { isUnread, onChange as onUnreadChange } from '../session-unread';
 import { t } from '../i18n';
-import { showContextMenu } from './context-menu';
+import { hideContextMenu, isContextMenuOpen, showContextMenu } from './context-menu';
 import {
   buildChipMenuEntries,
   EMPTY_LABEL_KEY,
@@ -41,6 +41,8 @@ const LABEL_KEY: Record<StatusBucket, string> = {
 /** Last status-change timestamp per session, so ordering needs no session-activity change. */
 const changedAt = new Map<string, number>();
 let host: HTMLElement | null = null;
+/** Bucket whose menu is showing; only used to make a repeat click a toggle. */
+let openBucket: StatusBucket | null = null;
 
 function currentBuckets(): StatusBuckets {
   return selectStatusBuckets({
@@ -55,6 +57,16 @@ function currentBuckets(): StatusBuckets {
 }
 
 function openMenu(button: HTMLElement, bucket: StatusBucket): void {
+  // Clicking the chip whose menu is already open closes it, the way every other
+  // popup button in the app behaves; without this the menu was instead rebuilt
+  // in place and read as "cannot be dismissed".
+  if (openBucket === bucket && isContextMenuOpen()) {
+    hideContextMenu();
+    openBucket = null;
+    return;
+  }
+  openBucket = bucket;
+
   const rect = button.getBoundingClientRect();
   showContextMenu(
     rect.left,
@@ -132,4 +144,5 @@ export function initStatusChips(): void {
 export function _resetForTesting(): void {
   changedAt.clear();
   host = null;
+  openBucket = null;
 }

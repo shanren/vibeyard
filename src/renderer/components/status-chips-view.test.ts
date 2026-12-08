@@ -157,6 +157,22 @@ describe('status chips view', () => {
     expect(m.state.setActiveSession).toHaveBeenCalledWith('p1', 'a');
   });
 
+  it('closes the menu when the same chip is clicked again', () => {
+    m.statuses = { a: 'working' };
+    const host = document.getElementById('title-bar')!;
+    host.innerHTML = '';
+    const chips = document.createElement('div');
+    chips.id = 'status-chips';
+    host.appendChild(chips);
+    renderStatusChipsInto(chips);
+
+    chip('working').dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    expect(document.querySelector('.board-context-menu')).not.toBeNull();
+
+    chip('working').dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    expect(document.querySelector('.board-context-menu')).toBeNull();
+  });
+
   it('renders nothing when the preference is off', () => {
     m.state.preferences = { statusChips: false };
     m.statuses = { a: 'working' };

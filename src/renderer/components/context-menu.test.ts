@@ -75,6 +75,51 @@ describe('showContextMenu', () => {
 
     expect(action).not.toHaveBeenCalled();
   });
+
+  it('closes when the press lands on an element that stops its own click propagation', () => {
+    // Regression: the dismissal listener used to be a bubble-phase document
+    // `click` listener, so anything calling stopPropagation() (file-tree rows,
+    // git-panel buttons, Explorer rows, Active Sessions rows) swallowed the click
+    // and left the menu stuck on screen.
+    const row = document.createElement('div');
+    row.addEventListener('click', (e) => e.stopPropagation());
+    row.addEventListener('pointerdown', (e) => e.stopPropagation());
+    document.body.appendChild(row);
+
+    showContextMenu(10, 10, [{ label: 'Open', action: () => {} }]);
+    row.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }));
+
+    expect(document.querySelector('.board-context-menu')).toBeNull();
+  });
+
+  it('stays open when the press is inside the menu', () => {
+    showContextMenu(10, 10, [{ label: 'Open', action: () => {} }]);
+
+    items()[0].dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }));
+
+    expect(document.querySelector('.board-context-menu')).not.toBeNull();
+  });
+
+  it('closes on Escape and ignores other keys', () => {
+    showContextMenu(10, 10, [{ label: 'Open', action: () => {} }]);
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'a', bubbles: true }));
+    expect(document.querySelector('.board-context-menu')).not.toBeNull();
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    expect(document.querySelector('.board-context-menu')).toBeNull();
+  });
+
+  it('leaves no stale listener behind after being closed', () => {
+    showContextMenu(10, 10, [{ label: 'First', action: () => {} }]);
+    showContextMenu(10, 10, [{ label: 'Second', action: () => {} }]);
+
+    expect(document.querySelectorAll('.board-context-menu')).toHaveLength(1);
+    hideContextMenu();
+
+    // A press with no menu open must not throw or resurrect anything.
+    document.body.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }));
+    expect(document.querySelectorAll('.board-context-menu')).toHaveLength(0);
+  });
 });
 
 describe('isSeparator', () => {

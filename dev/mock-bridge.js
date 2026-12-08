@@ -261,7 +261,10 @@ const api = {
       { providerId: 'pi', cliSessionId: 'cli-2', transcriptPath: '/t/2.jsonl', name: 'Refactor bank import', mtimeMs: Date.now() - 3 * 3600_000 },
       { providerId: 'opencode', cliSessionId: 'ses_3', transcriptPath: 'opencode:ses_3', name: 'Investigate flaky test', mtimeMs: Date.now() - 2 * 86400_000 },
     ]),
-    onHookStatus: unsubscribe,
+    // Real channel registration so the harness can drive session status (the
+    // title-bar chips, tab dots, Active Sessions panel):
+    //   window.__mock.emit('session:hookStatus', sessionId, 'working', 'Stop')
+    onHookStatus: (cb) => on('session:hookStatus', cb),
     onCliSessionId: unsubscribe,
     onClaudeSessionId: unsubscribe,
     onCostData: unsubscribe,
