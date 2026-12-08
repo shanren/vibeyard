@@ -5,7 +5,7 @@ import { getStatusLineScriptPath } from './hook-status';
 import { HOOK_MARKER, installHooksOnly, installStatusLine, getSupportedHookEvents } from './claude-cli';
 import { readJsonSafe } from './fs-utils';
 import { loadState, saveState } from './store';
-import type { SettingsValidationResult } from '../shared/types';
+import type { Preferences, SettingsValidationResult, SettingsWarningData } from '../shared/types';
 
 const LEGACY_STATUSLINE_RE = /[/\\]rcode[/\\]statusline\.(sh|cmd)$/;
 
@@ -102,6 +102,38 @@ export function shouldWarnStatusLine(
     return false;
   }
   return true;
+}
+
+/**
+ * What the renderer should warn about after a session spawn (null ⇒ nothing).
+ *
+ * `statusLine` is a Claude Code concept: it feeds this app what a provider's
+ * context-window reporting needs, so only providers declaring
+ * `capabilities.contextWindow` install one. Gating on that capability (rather
+ * than on the raw `statusLine` value) is what keeps a provider that simply has
+ * no statusLine — pi and opencode report `'missing'` for it — from raising a
+ * permanent, unfixable "not configured in Claude Code" banner on every spawn.
+ * `hasProviderIssue` in `components/setup-checks.ts` gates the Setup panel the
+ * same way; keep the two in step.
+ */
+export function settingsWarningFor(
+  capabilities: { contextWindow: boolean; hookStatus: boolean },
+  validation: SettingsValidationResult,
+  prefs: Pick<Preferences, 'statusLineConsent' | 'statusLineConsentCommand'>,
+): Pick<SettingsWarningData, 'statusLine' | 'hooks'> | null {
+  const statusLineIssue = capabilities.contextWindow && shouldWarnStatusLine(
+    validation.statusLine,
+    prefs.statusLineConsent,
+    prefs.statusLineConsentCommand,
+    validation.foreignStatusLineCommand,
+  );
+  const hooksIssue = capabilities.hookStatus && validation.hooks !== 'complete';
+  if (!statusLineIssue && !hooksIssue) return null;
+
+  return {
+    statusLine: statusLineIssue ? validation.statusLine : 'rcode',
+    hooks: validation.hooks,
+  };
 }
 
 /**

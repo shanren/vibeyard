@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import * as path from 'path';
+import type { SettingsValidationResult } from '../shared/types';
 import { isWin } from './platform';
 
 const SCRIPT_DIR = path.join('/home/test', '.rcode', 'run');
@@ -28,7 +29,7 @@ vi.mock('fs', () => ({
   watch: vi.fn(),
 }));
 
-import { isRCodeStatusLine, shouldWarnStatusLine } from './settings-guard';
+import { isRCodeStatusLine, shouldWarnStatusLine, settingsWarningFor } from './settings-guard';
 
 describe('isRCodeStatusLine', () => {
   it('returns true for current statusline path', () => {
@@ -104,5 +105,54 @@ describe('shouldWarnStatusLine', () => {
 
   it('warns when user granted but another tool overwrote it', () => {
     expect(shouldWarnStatusLine('foreign', 'granted', null, FOREIGN)).toBe(true);
+  });
+});
+
+describe('settingsWarningFor', () => {
+  // claude is the only provider that installs a statusLine (contextWindow: true)
+  const CLAUDE_CAPS = { contextWindow: true, hookStatus: true };
+  // pi / opencode: status hooks, but no statusLine and no context window
+  const PI_CAPS = { contextWindow: false, hookStatus: true };
+
+  const validation = (over: Partial<SettingsValidationResult> = {}): SettingsValidationResult => ({
+    statusLine: 'rcode',
+    hooks: 'complete',
+    hookDetails: {},
+    ...over,
+  });
+
+  it('warns when a context-window provider has no statusLine', () => {
+    expect(settingsWarningFor(CLAUDE_CAPS, validation({ statusLine: 'missing' }), {}))
+      .toEqual({ statusLine: 'missing', hooks: 'complete' });
+  });
+
+  it('warns when another tool overwrote a context-window provider statusLine', () => {
+    expect(settingsWarningFor(CLAUDE_CAPS, validation({ statusLine: 'foreign' }), { statusLineConsent: 'granted' }))
+      .toEqual({ statusLine: 'foreign', hooks: 'complete' });
+  });
+
+  it('does not flag a missing statusLine for a provider that has none', () => {
+    // Regression: pi and opencode report statusLine 'missing' because they have
+    // no statusLine at all. Warning about it produced a permanent, unfixable
+    // "statusLine is not configured in Claude Code" banner on every spawn.
+    expect(settingsWarningFor(PI_CAPS, validation({ statusLine: 'missing' }), {})).toBeNull();
+  });
+
+  it('still warns when a non-Claude provider is missing its status hooks', () => {
+    expect(settingsWarningFor(PI_CAPS, validation({ statusLine: 'missing', hooks: 'missing' }), {}))
+      .toEqual({ statusLine: 'rcode', hooks: 'missing' });
+  });
+
+  it('ignores the hooks check when the provider reports no hook status', () => {
+    expect(settingsWarningFor(
+      { contextWindow: false, hookStatus: false },
+      validation({ hooks: 'missing' }),
+      {},
+    )).toBeNull();
+  });
+
+  it('warns about both problems at once', () => {
+    expect(settingsWarningFor(CLAUDE_CAPS, validation({ statusLine: 'missing', hooks: 'partial' }), {}))
+      .toEqual({ statusLine: 'missing', hooks: 'partial' });
   });
 });

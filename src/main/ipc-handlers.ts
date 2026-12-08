@@ -18,7 +18,7 @@ import { estimateTokens, TOKEN_COUNT_MAX_CHARS } from '../shared/token-estimate'
 import { isPathUnder, normalizeShellPath } from '../shared/platform';
 import { expandUserPath, isBinaryBuffer, isLikelyBinaryFile, BINARY_SNIFF_BYTES } from './fs-utils';
 import { isMac, isWin } from './platform';
-import { shouldWarnStatusLine } from './settings-guard';
+import { settingsWarningFor } from './settings-guard';
 import { buildRcodeIgnoreMatcher } from './rcodeignore';
 import { searchProjectFiles } from './file-search';
 import { resolveRenameTarget } from './fs-ops';
@@ -128,23 +128,14 @@ export function registerIpcHandlers(): void {
 
     // Validate after spawnPty — Copilot installs per-project hooks there, so
     // validating earlier would see an empty config on a project's first spawn.
-    if (provider.meta.capabilities.hookStatus) {
-      const validation = provider.validateSettings(cwd, configDir);
-      const prefs = loadState().preferences;
-      const statusLineIssue = shouldWarnStatusLine(
-        validation.statusLine,
-        prefs.statusLineConsent,
-        prefs.statusLineConsentCommand,
-        validation.foreignStatusLineCommand,
-      );
-      const hooksIssue = validation.hooks !== 'complete';
-      if (statusLineIssue || hooksIssue) {
-        win.webContents.send('settings:warning', {
-          sessionId,
-          statusLine: statusLineIssue ? validation.statusLine : 'rcode',
-          hooks: validation.hooks,
-        });
-      }
+    const validation = provider.validateSettings(cwd, configDir);
+    const warning = settingsWarningFor(
+      provider.meta.capabilities,
+      validation,
+      loadState().preferences,
+    );
+    if (warning) {
+      win.webContents.send('settings:warning', { sessionId, ...warning });
     }
   });
 
