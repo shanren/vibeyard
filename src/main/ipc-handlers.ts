@@ -15,6 +15,7 @@ import { buildHandoffPrompt } from './providers/resume-handoff';
 import { projectTranscripts, searchSessions } from './session-deep-search';
 import type { ProviderId, GitFileEntry, SettingsValidationResult, ReadFileResult, FileStatResult, TopFilesResult, TopFile, SearchFilesResult, SearchTextResult, EditAction } from '../shared/types';
 import { estimateTokens, TOKEN_COUNT_MAX_CHARS } from '../shared/token-estimate';
+import { deriveSessionTitle } from '../shared/session-title';
 import { isPathUnder, normalizeShellPath } from '../shared/platform';
 import { expandUserPath, isBinaryBuffer, isLikelyBinaryFile, BINARY_SNIFF_BYTES } from './fs-utils';
 import { isMac, isWin } from './platform';
@@ -340,6 +341,31 @@ export function registerIpcHandlers(): void {
   // where the surrounding remove/persist/emit logic must stay synchronous.
   ipcMain.on('session:transcriptExistsSync', (event, providerId: ProviderId, cliSessionId: string | null, projectPath: string, configDir?: string) => {
     event.returnValue = transcriptExists(providerId, cliSessionId, projectPath, configDir);
+  });
+
+  // First user prompt → derived session title, for auto-naming new sessions.
+  // The renderer retries this a few times: the transcript can exist before the
+  // user submits the first prompt (pi/Claude create it at session start).
+  ipcMain.handle('session:firstPromptTitle', async (
+    _event,
+    providerId: ProviderId,
+    cliSessionId: string | null,
+    projectPath: string,
+    configDir?: string,
+  ): Promise<string | null> => {
+    if (!cliSessionId) return null;
+    try {
+      const provider = getProvider(providerId);
+      if (!provider.getTranscriptPath || !provider.firstUserPrompt) return null;
+      const transcriptPath = provider.getTranscriptPath(cliSessionId, projectPath, configDir);
+      if (!transcriptPath) return null;
+      const prompt = await provider.firstUserPrompt(transcriptPath);
+      if (!prompt) return null;
+      return deriveSessionTitle(prompt) || null;
+    } catch (err) {
+      console.warn('firstPromptTitle failed:', err);
+      return null;
+    }
   });
 
   ipcMain.handle('session:deepSearch', (_event, query: string) => {

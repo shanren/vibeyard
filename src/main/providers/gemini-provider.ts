@@ -222,6 +222,33 @@ export class GeminiProvider implements CliProvider {
     }
     return { text: texts.join(TRANSCRIPT_TEXT_SEPARATOR), cwd: '' };
   }
+
+  async firstUserPrompt(transcriptPath: string): Promise<string | null> {
+    let parsed: { messages?: Array<{ type?: string; content?: unknown }> };
+    try {
+      parsed = JSON.parse(await fs.promises.readFile(transcriptPath, 'utf-8'));
+    } catch {
+      return null;
+    }
+    for (const msg of parsed.messages ?? []) {
+      if (msg?.type !== 'user') continue;
+      let text = '';
+      const c = msg.content;
+      if (typeof c === 'string') {
+        text = c;
+      } else if (Array.isArray(c)) {
+        for (const block of c) {
+          const t = block && typeof (block as { text?: unknown }).text === 'string'
+            ? (block as { text: string }).text
+            : '';
+          if (t) text += (text ? '\n' : '') + t;
+        }
+      }
+      const trimmed = text.trim();
+      if (trimmed) return trimmed;
+    }
+    return null;
+  }
 }
 
 /** @internal Test-only: reset cached binary path */

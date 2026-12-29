@@ -45,6 +45,8 @@ export interface CliProvider {
   discoverTranscripts?(): Promise<TranscriptDescriptor[]>;
   /** Read user-visible text (and optionally the cwd) out of one transcript file. */
   indexTranscript?(transcriptPath: string): Promise<{ text: string; cwd: string }>;
+  /** Read the plain text of the first user-role message, for auto-titling. */
+  firstUserPrompt?(transcriptPath: string): Promise<string | null>;
   startConfigWatcher?(win: BrowserWindow, projectPath: string): void;
   stopConfigWatcher?(): void;
   /** Absolute path to the user-global agents directory (e.g. ~/.claude/agents). */

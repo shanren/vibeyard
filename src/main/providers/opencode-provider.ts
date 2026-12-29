@@ -24,7 +24,7 @@ import type { CliProviderMeta, ProviderConfig, SettingsValidationResult } from '
 import { getFullPath } from '../pty-manager';
 import { resolveBinary, validateBinaryExists } from './resolve-binary';
 import type { TranscriptDescriptor } from './provider';
-import { OPENCODE_PATH_PREFIX, listSessions, readSessionText, sessionExists } from './opencode-store';
+import { OPENCODE_PATH_PREFIX, listSessions, readFirstUserText, readSessionText, sessionExists } from './opencode-store';
 import { installOpencodeStatusPlugin, opencodeStatusPluginInstalled } from './opencode-status-plugin';
 import { STATUS_DIR } from '../status-dir';
 
@@ -136,6 +136,12 @@ export class OpencodeProvider implements CliProvider {
     const id = transcriptPath.slice(OPENCODE_PATH_PREFIX.length);
     const row = listSessions().find((s) => s.id === id);
     return { text: readSessionText(id), cwd: row?.directory ?? '' };
+  }
+
+  async firstUserPrompt(transcriptPath: string): Promise<string | null> {
+    if (!transcriptPath.startsWith(OPENCODE_PATH_PREFIX)) return null;
+    const id = transcriptPath.slice(OPENCODE_PATH_PREFIX.length);
+    return readFirstUserText(id);
   }
 
   validateSettings(): SettingsValidationResult {

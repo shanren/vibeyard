@@ -86,3 +86,26 @@ describe('CodexProvider.indexTranscript()', () => {
     expect(r.text).toContain('part two');
   });
 });
+
+describe('CodexProvider.firstUserPrompt()', () => {
+  it('returns only the first user-role message text', async () => {
+    const jsonl = makeJsonl([
+      { type: 'session_meta', payload: { cwd: '/repo' } },
+      { type: 'response_item', payload: { type: 'message', role: 'assistant', content: [{ type: 'output_text', text: 'auto' }] } },
+      { type: 'response_item', payload: { type: 'message', role: 'user', content: [
+        { type: 'input_text', text: 'fix the build' },
+        { type: 'input_text', text: 'and tests' },
+      ] } },
+      { type: 'response_item', payload: { type: 'message', role: 'user', content: [{ type: 'input_text', text: 'later' }] } },
+    ]);
+    mockReadFile.mockResolvedValueOnce(jsonl as any);
+    expect(await new CodexProvider().firstUserPrompt('/p')).toBe('fix the build\nand tests');
+  });
+
+  it('returns null when no user message exists', async () => {
+    mockReadFile.mockResolvedValueOnce(makeJsonl([
+      { type: 'response_item', payload: { type: 'message', role: 'assistant', content: [{ type: 'output_text', text: 'auto' }] } },
+    ]) as any);
+    expect(await new CodexProvider().firstUserPrompt('/p')).toBeNull();
+  });
+});

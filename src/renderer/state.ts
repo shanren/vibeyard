@@ -529,7 +529,7 @@ class AppState {
   }
 
   /** Resolve the config dir backing a provider profile (for transcript lookup). */
-  private profileConfigDir(providerId: ProviderId, profileId?: string): string | undefined {
+  profileConfigDir(providerId: ProviderId, profileId?: string): string | undefined {
     if (!profileId) return undefined;
     return this.profiles.find((p) => p.id === profileId && p.providerId === providerId)?.configDir;
   }

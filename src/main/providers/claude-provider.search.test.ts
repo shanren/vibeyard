@@ -135,3 +135,26 @@ describe('ClaudeProvider.indexTranscript()', () => {
     expect(r.text).toContain('valid');
   });
 });
+
+describe('ClaudeProvider.firstUserPrompt()', () => {
+  it('returns the first user-role text message', async () => {
+    const jsonl = makeJsonl([
+      { type: 'user', message: { content: [{ type: 'tool_result', content: 'skip' }] } },
+      { type: 'user', message: { content: [{ type: 'text', text: '  fix the login bug  ' }] } },
+      { type: 'assistant', message: { content: 'never' } },
+      { type: 'user', message: { content: 'second prompt' } },
+    ]);
+    mockReadFile.mockResolvedValueOnce(jsonl as any);
+    expect(await new ClaudeProvider().firstUserPrompt('/p')).toBe('fix the login bug');
+  });
+
+  it('returns null when there is no user text or the file is unreadable', async () => {
+    mockReadFile.mockResolvedValueOnce(makeJsonl([
+      { type: 'assistant', message: { content: 'hi' } },
+      { type: 'user', message: { content: [{ type: 'tool_result', content: 'x' }] } },
+    ]) as any);
+    expect(await new ClaudeProvider().firstUserPrompt('/p')).toBeNull();
+    mockReadFile.mockRejectedValueOnce(new Error('ENOENT'));
+    expect(await new ClaudeProvider().firstUserPrompt('/p')).toBeNull();
+  });
+});

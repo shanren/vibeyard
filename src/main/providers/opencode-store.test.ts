@@ -9,6 +9,7 @@ import {
   closeDb,
   listSessions,
   openCodeDbPath,
+  readFirstUserText,
   readSessionText,
   sessionExists,
 } from './opencode-store';
@@ -99,6 +100,14 @@ describe('opencode-store', () => {
     expect(text).not.toContain('thinking hard');
   });
 
+  it('reads only the first user-role text part for a title', () => {
+    process.env.XDG_DATA_HOME = path.join(tmpHome, '.local', 'share');
+    _resetForTesting();
+
+    expect(readFirstUserText('ses_new')).toBe('how do I filter rows');
+    expect(readFirstUserText('ses_missing')).toBeNull();
+  });
+
   it('degrades to empty results when the database is missing', () => {
     process.env.XDG_DATA_HOME = path.join(tmpHome, 'nowhere');
     _resetForTesting();
@@ -106,5 +115,6 @@ describe('opencode-store', () => {
     expect(listSessions()).toEqual([]);
     expect(sessionExists('ses_new')).toBe(false);
     expect(readSessionText('ses_new')).toBe('');
+    expect(readFirstUserText('ses_new')).toBeNull();
   });
 });

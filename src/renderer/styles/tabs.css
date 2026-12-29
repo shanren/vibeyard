@@ -39,12 +39,11 @@
   gap: var(--app-space-3);
   padding: 0 10px;
   height: 100%;
-  /* Titles are auto-generated from the first prompt, so they can be a whole
-     sentence long. A fixed cap keeps every tab the same size and stops one of
-     them from pushing the new-session controls out of the bar. */
-  flex: 0 0 auto;
-  min-width: 96px;
-  max-width: 220px;
+  /* Every tab is the same fixed width: the label shows only the first 4 汉字
+     (see tabDisplayName), the full title is in the hover tooltip, and the
+     fixed box stops long titles from pushing the new-session controls out. */
+  flex: 0 0 140px;
+  width: 140px;
   cursor: pointer;
   color: var(--vscode-tab-inactiveForeground);
   font-size: var(--app-font-size-base);

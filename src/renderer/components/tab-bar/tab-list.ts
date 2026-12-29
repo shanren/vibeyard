@@ -20,10 +20,13 @@ import { hideTabContextMenu, setActiveContextMenu, positionMenu } from './menu.j
 import { runTabFilePathAction, tabFilePath, tabFilePathMenuItems } from './file-path-menu.js';
 import { tabListEl } from './dom.js';
 import { t } from '../../i18n.js';
+import { tabDisplayName } from '../../../shared/session-title.js';
 
-function buildTooltip(status: SessionStatus, cliSessionId?: string): string {
-  const statusLine = t('tab.tooltip.statusPrefix', { status });
-  return cliSessionId ? `${statusLine}\n${t('tab.tooltip.sessionPrefix', { cliSessionId })}` : statusLine;
+/** Hover tooltip: the full session name first (the tab only shows 4 汉字), then status + CLI id. */
+export function buildTooltip(status: SessionStatus, fullName: string, cliSessionId?: string): string {
+  const lines = [fullName, t('tab.tooltip.statusPrefix', { status })];
+  if (cliSessionId) lines.push(t('tab.tooltip.sessionPrefix', { cliSessionId }));
+  return lines.join('\n');
 }
 
 function startRename(tab: HTMLElement, project: ProjectRecord, session: SessionRecord): void {
@@ -307,11 +310,11 @@ export function render(): void {
     const isFileReader = session.type === 'file-reader';
     const unread = !isActive && isUnread(session.id);
     const isSpecial = isDiff || isFileReader;
-    const displayName = session.name;
+    const displayName = tabDisplayName(session.name);
     tab.className = 'tab-item' + (isActive ? ' active' : '') + (unread ? ' unread' : '');
     tab.dataset.sessionId = session.id;
     tab.draggable = true;
-    tab.title = isDiff ? t('tab.tooltip.diff', { name: session.diffFilePath || session.name }) : isFileReader ? t('tab.tooltip.file', { name: session.fileReaderPath || session.name }) : buildTooltip(getStatus(session.id), session.cliSessionId ?? undefined);
+    tab.title = isDiff ? t('tab.tooltip.diff', { name: session.diffFilePath || session.name }) : isFileReader ? t('tab.tooltip.file', { name: session.fileReaderPath || session.name }) : buildTooltip(getStatus(session.id), session.name, session.cliSessionId ?? undefined);
     const providerId = session.providerId || 'claude';
     const providerIcon = hasMultipleAvailableProviders() ? providerTabIcon(providerId) : '';
     const namePrefix = isDiff ? '<span class="tab-diff-badge">DIFF</span> ' : isFileReader ? '<span class="tab-file-badge">FILE</span> ' : !isSpecial ? providerIcon : '';
@@ -417,7 +420,15 @@ export function updateTabStatus(sessionId: string, status: SessionStatus): void 
   const tab = tabListEl.querySelector(`.tab-item[data-session-id="${sessionId}"]`) as HTMLElement | null;
   if (tab) {
     const session = appState.activeProject?.sessions.find(s => s.id === sessionId);
-    tab.title = buildTooltip(status, session?.cliSessionId ?? undefined);
+    if (session) {
+      const isDiff = session.type === 'diff-viewer';
+      const isFileReader = session.type === 'file-reader';
+      tab.title = isDiff
+        ? t('tab.tooltip.diff', { name: session.diffFilePath || session.name })
+        : isFileReader
+          ? t('tab.tooltip.file', { name: session.fileReaderPath || session.name })
+          : buildTooltip(status, session.name, session.cliSessionId ?? undefined);
+    }
   }
 }
 

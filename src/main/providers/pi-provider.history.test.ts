@@ -88,4 +88,20 @@ describe('PiProvider on-disk history', () => {
     expect(provider.getTranscriptPath('sess-a')).toBe(file);
     expect(provider.getTranscriptPath('missing')).toBeNull();
   });
+
+  it('reads the first user-role message only', async () => {
+    const file = writeSession('--E--Project-app--', '2026-11-20T01-00-00-000Z_sess-a.jsonl', [
+      header('sess-a', 'x'),
+      JSON.stringify({ type: 'message', message: { role: 'system', content: '' } }),
+      JSON.stringify({ type: 'message', message: { role: 'user', content: [{ type: 'text', text: 'fix the filter' }] } }),
+      JSON.stringify({ type: 'message', message: { role: 'assistant', content: 'on it' } }),
+      JSON.stringify({ type: 'message', message: { role: 'user', content: 'second prompt' } }),
+    ]);
+    expect(await provider.firstUserPrompt(file)).toBe('fix the filter');
+  });
+
+  it('returns null when the session has no user message yet', async () => {
+    const file = writeSession('--E--Project-app--', '2026-11-20T01-00-00-000Z_sess-b.jsonl', [header('sess-b', 'x')]);
+    expect(await provider.firstUserPrompt(file)).toBeNull();
+  });
 });

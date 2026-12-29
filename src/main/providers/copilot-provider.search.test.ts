@@ -82,3 +82,23 @@ describe('CopilotProvider.indexTranscript()', () => {
     expect(r.text).toContain('good prompt');
   });
 });
+
+describe('CopilotProvider.firstUserPrompt()', () => {
+  it('returns the first user.message content', async () => {
+    const jsonl = makeJsonl([
+      { type: 'session.start', data: {} },
+      { type: 'assistant.message', data: { content: 'hello' } },
+      { type: 'user.message', data: { content: 'refactor the parser' } },
+      { type: 'user.message', data: { content: 'later' } },
+    ]);
+    mockReadFile.mockResolvedValueOnce(jsonl as any);
+    expect(await new CopilotProvider().firstUserPrompt('/p')).toBe('refactor the parser');
+  });
+
+  it('returns null when there are no user messages', async () => {
+    mockReadFile.mockResolvedValueOnce(makeJsonl([
+      { type: 'assistant.message', data: { content: 'x' } },
+    ]) as any);
+    expect(await new CopilotProvider().firstUserPrompt('/p')).toBeNull();
+  });
+});

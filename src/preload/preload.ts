@@ -18,6 +18,7 @@ export interface RCodeApi {
   session: {
     buildResumeWithPrompt(sourceProviderId: ProviderId, sourceCliSessionId: string | null, projectPath: string, sessionName: string, configDir?: string): Promise<string>;
     transcriptExists(providerId: ProviderId, cliSessionId: string | null, projectPath: string, configDir?: string): Promise<boolean>;
+    firstPromptTitle(providerId: ProviderId, cliSessionId: string | null, projectPath: string, configDir?: string): Promise<string | null>;
     transcriptExistsSync(providerId: ProviderId, cliSessionId: string | null, projectPath: string, configDir?: string): boolean;
     deepSearch(query: string): Promise<DeepSearchResult[]>;
     projectTranscripts(projectPath: string): Promise<ProjectTranscript[]>;
@@ -161,6 +162,8 @@ const api: RCodeApi = {
       ipcRenderer.invoke('session:buildResumeWithPrompt', sourceProviderId, sourceCliSessionId, projectPath, sessionName, configDir),
     transcriptExists: (providerId, cliSessionId, projectPath, configDir) =>
       ipcRenderer.invoke('session:transcriptExists', providerId, cliSessionId, projectPath, configDir),
+    firstPromptTitle: (providerId, cliSessionId, projectPath, configDir) =>
+      ipcRenderer.invoke('session:firstPromptTitle', providerId, cliSessionId, projectPath, configDir),
     transcriptExistsSync: (providerId, cliSessionId, projectPath, configDir) =>
       ipcRenderer.sendSync('session:transcriptExistsSync', providerId, cliSessionId, projectPath, configDir),
     deepSearch: (query) =>

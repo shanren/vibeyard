@@ -202,6 +202,38 @@ export class ClaudeProvider implements CliProvider {
     }
     return { text: texts.join(TRANSCRIPT_TEXT_SEPARATOR), cwd };
   }
+
+  async firstUserPrompt(transcriptPath: string): Promise<string | null> {
+    let content: string;
+    try {
+      content = await fs.promises.readFile(transcriptPath, 'utf8');
+    } catch {
+      return null;
+    }
+    for (const line of content.split('\n')) {
+      if (!line.trim()) continue;
+      try {
+        const entry = JSON.parse(line);
+        if (entry.type !== 'user' || !entry.message?.content) continue;
+        const c = entry.message.content;
+        let text = '';
+        if (typeof c === 'string') {
+          text = c;
+        } else if (Array.isArray(c)) {
+          for (const block of c) {
+            if (block?.type === 'text' && typeof block.text === 'string') {
+              text += (text ? '\n' : '') + block.text;
+            }
+          }
+        }
+        const trimmed = text.trim();
+        if (trimmed) return trimmed;
+      } catch {
+        // partial-write tolerance
+      }
+    }
+    return null;
+  }
 }
 
 /** @internal Test-only: reset cached binary path */

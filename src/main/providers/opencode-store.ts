@@ -153,6 +153,44 @@ export function readSessionText(id: string): string {
   }
 }
 
+/** First user-role text part of a session, for auto-titling. */
+export function readFirstUserText(id: string): string | null {
+  const db = openDb();
+  if (!db) return null;
+  try {
+    const rows = db
+      .prepare(
+        `select m.data as msg, p.data as part
+           from part p join message m on m.id = p.message_id
+          where p.session_id = ?
+          order by p.time_created
+          limit ?`,
+      )
+      .all(id, MAX_PARTS) as unknown as { msg: string | null; part: string | null }[];
+    for (const row of rows) {
+      let role = '';
+      try {
+        role = (JSON.parse(row.msg ?? '{}') as { role?: string }).role ?? '';
+      } catch {
+        continue;
+      }
+      if (role !== 'user') continue;
+      let part: { type?: string; text?: string };
+      try {
+        part = JSON.parse(row.part ?? '{}') as { type?: string; text?: string };
+      } catch {
+        continue;
+      }
+      if (part.type !== 'text' || !part.text) continue;
+      const text = part.text.trim();
+      if (text) return text;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
 /** Test seam: drop the cached handle so a new database path is picked up. */
 export function _resetForTesting(): void {
   closeDb();

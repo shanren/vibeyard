@@ -18,12 +18,13 @@ vi.mock('./resolve-binary', () => ({
 vi.mock('./opencode-store', () => ({
   OPENCODE_PATH_PREFIX: 'opencode:',
   listSessions: vi.fn(() => []),
+  readFirstUserText: vi.fn(() => null),
   readSessionText: vi.fn(() => ''),
   sessionExists: vi.fn(() => false),
 }));
 
 import { OpencodeProvider } from './opencode-provider';
-import { listSessions, readSessionText, sessionExists } from './opencode-store';
+import { listSessions, readFirstUserText, readSessionText, sessionExists } from './opencode-store';
 import { STATUS_DIR } from '../status-dir';
 
 describe('OpencodeProvider', () => {
@@ -90,6 +91,12 @@ describe('OpencodeProvider on-disk history', () => {
       cwd: 'E:/work/app',
     });
     expect(await new OpencodeProvider().indexTranscript('not-a-pseudo-path')).toEqual({ text: '', cwd: '' });
+  });
+
+  it('reads the first user prompt through the store', async () => {
+    vi.mocked(readFirstUserText).mockReturnValue('why is the build red');
+    expect(await new OpencodeProvider().firstUserPrompt('opencode:ses_a')).toBe('why is the build red');
+    expect(await new OpencodeProvider().firstUserPrompt('not-a-pseudo-path')).toBeNull();
   });
 
   it('injects the session id and status dir into the spawned environment', () => {

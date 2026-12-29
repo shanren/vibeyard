@@ -258,6 +258,28 @@ export class PiProvider implements CliProvider {
     return { text: texts.join(TRANSCRIPT_TEXT_SEPARATOR), cwd };
   }
 
+  async firstUserPrompt(transcriptPath: string): Promise<string | null> {
+    let content: string;
+    try {
+      content = await fs.promises.readFile(transcriptPath, 'utf8');
+    } catch {
+      return null;
+    }
+    for (const line of content.split('\n')) {
+      if (!line.trim()) continue;
+      let record: { type?: string; message?: { role?: string; content?: unknown } };
+      try {
+        record = JSON.parse(line);
+      } catch {
+        continue;
+      }
+      if (record.type !== 'message' || record.message?.role !== 'user' || !record.message.content) continue;
+      const text = textFromPiContent(record.message.content);
+      if (text) return text;
+    }
+    return null;
+  }
+
   validateSettings(): SettingsValidationResult {
     const installed = piStatusExtensionInstalled();
     return {

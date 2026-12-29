@@ -83,3 +83,27 @@ describe('GeminiProvider.indexTranscript()', () => {
     expect(await new GeminiProvider().indexTranscript('/p')).toEqual({ text: '', cwd: '' });
   });
 });
+
+describe('GeminiProvider.firstUserPrompt()', () => {
+  it('returns the first user text block', async () => {
+    const json = JSON.stringify({
+      sessionId: FULL_ID,
+      messages: [
+        { type: 'gemini', content: 'hi' },
+        { type: 'user', content: [{ text: 'explain this stack trace' }] },
+        { type: 'user', content: 'later' },
+      ],
+    });
+    mockReadFile.mockResolvedValueOnce(json as any);
+    expect(await new GeminiProvider().firstUserPrompt('/p')).toBe('explain this stack trace');
+  });
+
+  it('returns null on parse failure or missing user message', async () => {
+    mockReadFile.mockResolvedValueOnce('{bad' as any);
+    expect(await new GeminiProvider().firstUserPrompt('/p')).toBeNull();
+    mockReadFile.mockResolvedValueOnce(JSON.stringify({
+      messages: [{ type: 'gemini', content: 'only assistant' }],
+    }) as any);
+    expect(await new GeminiProvider().firstUserPrompt('/p')).toBeNull();
+  });
+});
