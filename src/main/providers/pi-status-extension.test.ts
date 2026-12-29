@@ -51,9 +51,21 @@ describe('pi status extension', () => {
     expect(src).toContain('clearTimeout(');
     // Status values the existing pipeline understands.
     expect(src).toContain("'Stop', 'completed'");
+    expect(src).toContain("'StopFailure', 'waiting'");
     expect(src).toContain("'PermissionRequest', 'input'");
     expect(src).toContain('RCODE_SESSION_ID');
     expect(src).toContain('RCODE_STATUS_DIR');
+  });
+
+  it('settles only when pi is really idle and reports aborts as waiting', () => {
+    const src = buildPiStatusExtensionSource();
+    // Esc abort arrives as agent_settled with aborted:true; reporting it as
+    // completed would fire a wrong "has completed" notification.
+    expect(src).toContain('event && event.aborted');
+    // pi 1.10 fires agent_end before auto-retry / auto-compaction; the fallback
+    // timer must not write completed while pi is still streaming/compacting.
+    expect(src).toContain('ctx.isIdle()');
+    expect(src).toContain('if (!idle) return;');
   });
 
   it('skips writes when the status has not changed', () => {
@@ -62,6 +74,7 @@ describe('pi status extension', () => {
     const src = buildPiStatusExtensionSource();
     expect(src).toContain('lastPayload');
   });
+
 
   it('installs once and is idempotent when the file is already current', () => {
     mock.existsSync.mockReturnValue(false);

@@ -9,7 +9,8 @@ import { initSplitLayout } from './components/split-layout.js';
 import { initKeybindings } from './keybindings.js';
 import { handlePtyData, destroyTerminal, updateContextDisplay, applyThemeToAllTerminals, applyFontSizeToAllTerminals, applyScrollbackToAllTerminals, refreshProfileLabels } from './components/terminal-pane.js';
 import { setIdle, setHookStatus, notifyInterrupt } from './session-activity.js';
-import { parseTitle, clearSession as clearTitleSession } from './session-title.js';
+import { isInterruptBanner } from './terminal-interrupt.js';
+import { parseTitle, clearSession as clearTitleSession, autoTitleFromFirstPrompt } from './session-title.js';
 import { setContextData, onChange as onContextChange } from './session-context.js';
 import { initNotificationSound } from './notification-sound.js';
 import { initNotificationDesktop } from './notification-desktop.js';
@@ -114,8 +115,13 @@ async function main(): Promise<void> {
     } else {
       handlePtyData(sessionId, data);
       parseTitle(sessionId, data);
+      // Avoid the session lookup on the hot path: only chunks containing the
+      // word can ever be an interrupt banner.
       if (data.includes('Interrupted')) {
-        notifyInterrupt(sessionId);
+        const providerId = appState.findSessionWithProject(sessionId)?.session.providerId;
+        if (isInterruptBanner(data, providerId)) {
+          notifyInterrupt(sessionId);
+        }
       }
     }
   });
@@ -188,6 +194,9 @@ async function main(): Promise<void> {
   window.rcode.session.onHookStatus((sessionId, status, hookName) => {
     if (!appState.hasSession(sessionId)) return;
     setHookStatus(sessionId, status, hookName);
+    // First `working` means the first user prompt has been submitted: derive
+    // the title now (session-id arrival often predates any transcript text).
+    if (status === 'working') autoTitleFromFirstPrompt(sessionId);
   });
 
   window.rcode.session.onInspectorEvents((sessionId, events) => {
@@ -201,6 +210,7 @@ async function main(): Promise<void> {
     if (project) {
       clearTitleSession(sessionId);
       appState.updateSessionCliId(project.id, sessionId, cliSessionId);
+      autoTitleFromFirstPrompt(sessionId, 'session-id');
     }
   });
 

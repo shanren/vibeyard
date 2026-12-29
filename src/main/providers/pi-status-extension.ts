@@ -34,7 +34,12 @@ export function piStatusExtensionPath(): string {
  *   `agent_settled`: a timer is armed there and any resumed work cancels it, so
  *   neither path can flash "completed" in the middle of a run.
  * - Waiting for the user comes from `ui_prompt_start`/`ui_prompt_end`, which pi
- *   fires around `ctx.ui.confirm/select/input/editor`.
+ *   fires around `ctx.ui.confirm/select/input/editor`. Pressing Esc ends the run
+ *   through `agent_settled` with `aborted: true` — that leaves pi waiting for
+ *   the user, not completed.
+ * - The `agent_end` fallback writes `completed` only while pi reports itself
+ *   idle: pi 1.10 fires `agent_end` before auto-retry / auto-compaction, which
+ *   can outlast the fallback timer.
  *
  * The extension does nothing at all when RCode did not spawn the process (both
  * env vars absent), and every handler is wrapped so status reporting can never
@@ -84,11 +89,11 @@ function markWorking(): void {
 }
 
 export default function (pi: any): void {
-  const on = (name: string, handler: () => void): void => {
+  const on = (name: string, handler: (event?: any, ctx?: any) => void): void => {
     try {
-      pi.on(name, () => {
+      pi.on(name, (event: any, ctx: any) => {
         try {
-          handler();
+          handler(event, ctx);
         } catch {
           // ignore
         }
@@ -104,19 +109,33 @@ export default function (pi: any): void {
   on('tool_call', markWorking);
   on('ui_prompt_start', () => write('PermissionRequest', 'input'));
   on('ui_prompt_end', markWorking);
-  // Final: pi will not continue on its own.
-  on('agent_settled', () => {
+  // Final: pi will not continue on its own. An abort (Esc) means pi is waiting
+  // for the user's next prompt, not done.
+  on('agent_settled', (event) => {
     cancelSettle();
-    write('Stop', 'completed');
+    if (event && event.aborted) write('StopFailure', 'waiting');
+    else write('Stop', 'completed');
   });
   // Not final (retry / auto-compact / queued messages follow), so only arm a
   // timer; resumed work cancels it, and a pi build without \`agent_settled\`
   // still reports completion eventually.
-  on('agent_end', () => {
+  on('agent_end', (_event, ctx) => {
     cancelSettle();
     try {
       settleTimer = setTimeout(() => {
         settleTimer = null;
+        // pi 1.10 emits agent_end before auto-retry / auto-compaction, and the
+        // continuation can outlast this timer. Writing \`completed\` then flashes
+        // a bogus completion mid-run; only settle while pi is actually idle.
+        if (ctx && typeof ctx.isIdle === 'function') {
+          let idle = false;
+          try {
+            idle = ctx.isIdle();
+          } catch {
+            return;
+          }
+          if (!idle) return;
+        }
         write('Stop', 'completed');
       }, SETTLE_FALLBACK_MS);
       if (settleTimer && typeof settleTimer.unref === 'function') settleTimer.unref();
